@@ -1,0 +1,54 @@
+# PostgreSQL: esquema inicial
+
+Fuente definitiva: `backend/database/migrations/` (11 migrations numeradas 0001_01_01_000000 a 000010). Capturas del 14-09 y 28-11 confirman 17 tablas en PostgreSQL y migraciones ejecutadas. No editar migrations ya compartidas para cambios de esquema: crear nueva migration.
+
+| Tabla | Campos y relaciones principales |
+|---|---|
+| departments | id, code único, name, color hex opcional, accepts_tickets, is_active, sort_order, timestamps TZ |
+| users | id, department_id nullable FK, name, email único sin distinguir mayúsculas mediante LOWER(email), password, email_verified_at, role USER/ADMIN, is_active, last_login_at, remember_token, timestamps TZ |
+| department_support_memberships | id, department_id y user_id FK, par único, role AGENT/LEAD, is_active, timestamps TZ; índices para consultas de membresía |
+| categories | id, department_id, parent_id nullable, code, name, default_priority nullable, is_active, sort_order, timestamps TZ; unique(department_id,code), unique(id,department_id), FK compuesta padre/departamento, no self-parent |
+| tickets | id bigint, public_id char(26) único ULID, requester_id, requester_department_id, destination_department_id, category_id, assigned_to_id nullable, subject, description, status, priority, visibility, resolution, first_response_at, last_activity_at, closed_at, closed_by_id, timestamps TZ |
+| ticket_messages | id, ticket_id, author_id, type PUBLIC/INTERNAL, body, created_at TZ; unique(id,ticket_id) |
+| ticket_activities | id, ticket_id, actor_id nullable, type, visibility PUBLIC/SUPPORT, metadata JSONB, created_at TZ |
+| ticket_attachments | id, ticket_id, message_id nullable, uploaded_by_id, visibility PUBLIC/SUPPORT, original_name, storage_path único, mime_type, size_bytes, created_at TZ; FK compuesta message/ticket |
+| notifications | UUID, type, notifiable_type/id, data text, read_at, timestamps TZ (Laravel nativo) |
+
+Infraestructura: cache, cache_locks, jobs, job_batches, failed_jobs, migrations, password_reset_tokens, sessions (8 adicionales). No tabla de tokens personales de Sanctum en diseño actual.
+
+## Invariantes
+- FK de ticket(category_id,destination_department_id) garantiza categoría del destino. FK de attachment(message_id,ticket_id) impide adjuntos cruzados. Restricciones CHECK para enums, orden no negativo, color válido, subject 3–180, descripción no vacía, cuerpo mensaje 1–10000, tamaño adjunto >0 y <=10485760 bytes (10 MiB), nombre no vacío.
+- CLOSED exige resolution no vacía, closed_at y closed_by_id; otros estados exigen los tres nulos. first_response_at/last_activity_at no anteriores a created_at (según checks actuales). Índices por departamento/estado/actividad, asignado/estado/actividad, solicitante/fecha, departamento origen/visibilidad/fecha; índice parcial cola activa (status != CLOSED).
+- Activity types: CREATED, STATUS_CHANGED, ASSIGNED, UNASSIGNED, DEPARTMENT_CHANGED, CATEGORY_CHANGED, PRIORITY_CHANGED, CLOSED, REOPENED. Verificar enums antes de extender.
+- Datos demo: 5 departamentos, 12 usuarios, 8 membresías, 18 categorías, 54 tickets (9 por estado), 99 mensajes, 189 actividades y 0 adjuntos. Prioridades MEDIUM 18 y restantes 12 cada una; visibilidades 18 cada una. DemoSeeder solo local/testing, requiere variable temporal SUPPORT_DESK_DEMO_PASSWORD con mínimo 12 caracteres; no guardar valor. No regenerar sin motivo.
+
+## Aislamiento observado el 28-11-2026
+
+La auditoría aplicó la configuración de PHPUnit y la carga de configuración de Laravel, sin arrancar la suite. En transacciones de solo lectura, `SELECT current_database()` devolvió `support_desk_test` con la configuración de testing y `support_desk` con la de desarrollo. Ambas bases tenían 11 migraciones registradas y 17 tablas en `public`. Los recuentos de desarrollo coincidieron con los datos demo descritos arriba.
+
+El puerto está ligado a `127.0.0.1`. El rol efectivo de testing era superusuario y tenía permiso de conexión a desarrollo. `compose.yaml` contiene una contraseña literal en Git. El volumen persistente `postgres_data` ya está inicializado. Cambiar la variable de Compose afecta a futuras inicializaciones y, por sí solo, deja vigente la contraseña del rol existente.
+
+## Roles objetivo del hardening
+
+La separación de responsabilidades está acordada y pendiente de implementación. Los nombres de la tabla son propuestas. Se confirmarán tras inventariar el clúster.
+
+| Rol propuesto | Responsabilidad y alcance |
+|---|---|
+| `support_desk_admin` | Administración de PostgreSQL, bases, roles, permisos y recuperación. Credencial reservada al aprovisionamiento y mantenimiento. |
+| `support_desk_owner` | Propiedad de los objetos de desarrollo y ejecución de migraciones en `support_desk`. La credencial estará disponible solo durante la migración o el mantenimiento autorizado. |
+| `support_desk_app` | Conexión habitual de Laravel y sus workers a `support_desk`. Acceso al esquema y operaciones necesarias en tablas y secuencias. Carecerá de propiedad de objetos, permisos de DDL permanente y membresías que permitan asumir el rol de migración o administración. |
+| `support_desk_test_user` | Migraciones y pruebas exclusivamente en `support_desk_test`, con propiedad o permisos suficientes sobre sus objetos de prueba. Carecerá de acceso a desarrollo y de privilegios administrativos del clúster. |
+
+## Transición del volumen existente y verificación
+
+1. Inventariar sesiones, consumidores, roles, atributos y membresías, incluidos los permisos heredados y la posibilidad de asumir otros roles. Revisar los propietarios de cada base, esquema, tabla y secuencia, así como las concesiones explícitas y las de `PUBLIC`. Registrar permisos por defecto y recuentos de referencia. Antes de cambiar la propiedad o revocar acceso, verificar una conexión administrativa independiente y preparar una copia de seguridad privada recuperable.
+2. Transferir al rol propietario los objetos de desarrollo que deban gestionar las migraciones. Revisar también quién posee la base y el esquema, pues la propiedad puede conferir facultades aunque no aparezcan en las concesiones explícitas. Para los objetos existentes, conceder al rol de aplicación `CONNECT`, `USAGE` del esquema y únicamente las operaciones de tablas y secuencias necesarias. Revisar `CREATE` efectivo en los esquemas accesibles. Para objetos futuros, definir privilegios por defecto en el esquema para el rol que realmente los creará y aplicar las excepciones específicas en cada migración.
+3. Conceder acceso explícito a los consumidores necesarios y retirar el `CONNECT` a desarrollo concedido a `PUBLIC` y a cualquier rol que pueda usar testing. Revisar propiedad y privilegios efectivos antes de revocar. El rol de testing deberá carecer de superusuario y de vías directas, heredadas o por propiedad para volver a concederse acceso. Verificar también los permisos efectivos de desarrollo sobre la base de pruebas.
+4. Con autorización operativa, preparar recuperación privada y acceso administrativo comprobado. Configurar y verificar los nuevos consumidores, rotar en PostgreSQL la credencial expuesta y actualizar las configuraciones privadas y los servicios afectados. Comprobar con conexiones nuevas que las credenciales autorizadas funcionan y la anterior falla. Si falla el cambio, recuperar el acceso con el administrador y una credencial privada nueva. Conservar las dos bases y el volumen durante toda la operación.
+5. Validar que el mismo login de testing conecta a la base de pruebas y que PostgreSQL rechaza su conexión a desarrollo por falta de permiso. Contrastar el resultado con `has_database_privilege` y revisar sesiones previas, dado que revocar `CONNECT` afecta a conexiones nuevas. Cerrar el bloque contrastando migraciones y recuentos con la referencia inicial.
+
+Si una migración o una conexión habitual pierde permisos, detener la transición en ese paso. Usar la conexión administrativa verificada para comparar propiedad y concesiones con el inventario, corregir el permiso afectado y volver a validar con conexiones nuevas antes de reanudar los consumidores.
+
+## Instalaciones nuevas y CI
+
+Preparar un procedimiento de aprovisionamiento reproducible con ejemplos sin secretos y credenciales privadas por proceso. El administrador preparará ambas bases y sus permisos. Las migraciones de desarrollo se ejecutarán como `support_desk_owner`, el backend se iniciará como `support_desk_app` y la preparación y ejecución de pruebas se hará como `support_desk_test_user`. CI usará un clúster aislado y secretos propios. Validar allí los accesos sobre objetos existentes y sobre una tabla y secuencia creadas por una migración posterior, la ausencia de DDL permanente en el rol de aplicación y la denegación de conexión de testing a desarrollo.
