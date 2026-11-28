@@ -1,0 +1,144 @@
+<?php
+
+namespace App\Services\Authorization;
+
+use App\Enums\SupportRole;
+use App\Enums\TicketContentVisibility;
+use App\Enums\TicketMessageType;
+use App\Enums\TicketVisibility;
+use App\Enums\UserRole;
+use App\Models\DepartmentSupportMembership;
+use App\Models\Ticket;
+use App\Models\TicketActivity;
+use App\Models\TicketAttachment;
+use App\Models\TicketMessage;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+
+class TicketAccess
+{
+    private function isAdmin(User $user): bool
+    {
+        return $user->is_active && $user->role === UserRole::ADMIN;
+    }
+
+    private function memberships(User $user, SupportRole $role): Builder
+    {
+        return DepartmentSupportMembership::query()
+            ->where('user_id', $user->id)
+            ->where('is_active', true)
+            ->where('role', $role->value);
+    }
+
+    public function isRequester(User $user, Ticket $ticket): bool
+    {
+        return $user->is_active && $user->id !== null
+            && (string) $user->id === (string) $ticket->requester_id;
+    }
+
+    public function canSupervise(User $user, Ticket $ticket): bool
+    {
+        return $user->is_active && $user->id !== null && ($this->isAdmin($user)
+            || $this->memberships($user, SupportRole::LEAD)
+                ->where('department_id', $ticket->destination_department_id)->exists());
+    }
+
+    public function canManage(User $user, Ticket $ticket): bool
+    {
+        if (! $user->is_active || $user->id === null) {
+            return false;
+        }
+
+        if ($this->canSupervise($user, $ticket)) {
+            return true;
+        }
+
+        return ($ticket->assigned_to_id === null || (string) $ticket->assigned_to_id === (string) $user->id)
+            && $this->memberships($user, SupportRole::AGENT)
+                ->where('department_id', $ticket->destination_department_id)->exists();
+    }
+
+    /** Apply before pagination, counts, search or export. Use the tickets table without alias. */
+    public function visibleTickets(User $user, ?Builder $query = null): Builder
+    {
+        $query ??= Ticket::query();
+
+        if (! $user->is_active || $user->id === null) {
+            return $query->whereRaw('1 = 0');
+        }
+        if ($this->isAdmin($user)) {
+            return $query;
+        }
+
+        return $query->where(function (Builder $visible) use ($user): void {
+            $visible->where('tickets.requester_id', $user->id)
+                ->orWhere('tickets.visibility', TicketVisibility::ORGANIZATION->value)
+                ->orWhereIn('tickets.destination_department_id', $this->memberships($user, SupportRole::LEAD)->select('department_id'))
+                ->orWhere(function (Builder $agent) use ($user): void {
+                    $agent->whereIn('tickets.destination_department_id', $this->memberships($user, SupportRole::AGENT)->select('department_id'))
+                        ->where(function (Builder $assignment) use ($user): void {
+                            $assignment->whereNull('tickets.assigned_to_id')->orWhere('tickets.assigned_to_id', $user->id);
+                        });
+                });
+
+            if ($user->department_id !== null) {
+                $visible->orWhere(function (Builder $department) use ($user): void {
+                    $department->where('tickets.visibility', TicketVisibility::DEPARTMENT->value)
+                        ->where('tickets.requester_department_id', $user->department_id);
+                });
+            }
+        });
+    }
+
+    public function canView(User $user, Ticket $ticket): bool
+    {
+        return $ticket->exists && $this->visibleTickets($user)->whereKey($ticket->getKey())->exists();
+    }
+
+    public function canComment(User $user, Ticket $ticket): bool
+    {
+        return $this->isRequester($user, $ticket) || $this->canManage($user, $ticket);
+    }
+
+    public function visibleMessages(User $user, Ticket $ticket): Builder
+    {
+        $query = TicketMessage::query()->where('ticket_id', $ticket->id);
+        if (! $this->canView($user, $ticket)) {
+            return $query->whereRaw('1 = 0');
+        }
+        if (! $this->canManage($user, $ticket)) {
+            $query->where('type', TicketMessageType::PUBLIC->value);
+        }
+        return $query;
+    }
+
+    public function visibleActivities(User $user, Ticket $ticket): Builder
+    {
+        $query = TicketActivity::query()->where('ticket_id', $ticket->id);
+        if (! $this->canView($user, $ticket)) {
+            return $query->whereRaw('1 = 0');
+        }
+        if (! $this->canManage($user, $ticket)) {
+            $query->where('visibility', TicketContentVisibility::PUBLIC->value);
+        }
+        return $query;
+    }
+
+    public function visibleAttachments(User $user, Ticket $ticket): Builder
+    {
+        $query = TicketAttachment::query()->where('ticket_id', $ticket->id);
+        if (! $this->canView($user, $ticket)) {
+            return $query->whereRaw('1 = 0');
+        }
+        if (! $this->canManage($user, $ticket)) {
+            $query->where('visibility', TicketContentVisibility::PUBLIC->value)
+                ->where(function (Builder $attachment): void {
+                    // An internal message must never leak through a public attachment flag.
+                    $attachment->whereNull('message_id')->orWhereHas('message', function (Builder $message): void {
+                        $message->where('type', TicketMessageType::PUBLIC->value);
+                    });
+                });
+        }
+        return $query;
+    }
+}
