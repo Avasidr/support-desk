@@ -1,60 +1,26 @@
 # Support Desk
 
-A full-stack support ticket management platform built as a portfolio project.
+Plataforma de soporte interno por departamentos y proyecto final del grado de Desarrollo de Aplicaciones Web en Universae. El proyecto utiliza código propio, datos ficticios y tecnologías con un presupuesto obligatorio de 0 €.
 
-The application is inspired by real-world support workflows and focuses on clean architecture, role-based authorization, ticket lifecycle management, notifications, reporting, and maintainability.
+## Implementado
 
-## Tech Stack
+- Backend Laravel con PostgreSQL en Docker Compose. El dominio cuenta con categorías jerárquicas, tickets con ULID público, mensajes, historial y metadatos de adjuntos.
+- Autenticación SPA con Sanctum, sesiones, cookies y CSRF. El backend incluye login, consulta del usuario autenticado y logout.
+- Autorización mediante Policies y `TicketAccess`. La consulta distingue solicitante, lectores y soporte departamental, y filtra contenido interno y adjuntos según permisos.
+- Datos de demostración con 54 tickets en seis estados y 12 usuarios. La última suite registrada en `150bca1` pasó 22 tests con 190 aserciones.
 
-### Frontend
+## Próximas fases
 
-- Vue 3
-- TypeScript
-- Vite
-- Tailwind CSS
-- Pinia
-- TanStack Query
+El siguiente bloque técnico será el hardening de PostgreSQL, de la preparación de PHPUnit y de los permisos en departamentos inactivos. Después se revisará el paquete recuperado de Ticket Workflow para integrar las operaciones de asignación, respuesta, cambio de estado, transferencia, cierre y reapertura.
 
-### Backend
+El alcance incluye API REST de tickets, búsqueda y paginación, adjuntos privados, notificaciones persistentes, correo asíncrono, canales privados con Reverb y dashboard de métricas. La SPA prevista utiliza Vue 3, TypeScript, Vite, Tailwind, Pinia, TanStack Query y Vue Router. Vitest, Playwright, la dockerización completa, CI/CD con GitHub Actions y Dependabot forman parte del roadmap.
 
-- PHP 8.4
-- Laravel 13
+## Documentación
 
-### Database
+- [Contexto del proyecto](docs/PROJECT_CONTEXT.md) y [roadmap con el plan de hardening](docs/ROADMAP.md).
+- [Arquitectura](docs/ARCHITECTURE.md), [reglas de dominio](docs/DOMAIN_RULES.md) y [esquema PostgreSQL](docs/DATABASE.md).
+- [Decisiones técnicas](docs/DECISIONS.md) y [diario de desarrollo con el punto de reanudación](docs/DEVELOPMENT_LOG.md).
 
-- PostgreSQL
+## Licencia
 
-### Testing
-
-- Vitest
-- Playwright
-- Pest / PHPUnit
-
-### Infrastructure
-
-- Docker
-- Docker Compose
-- GitHub Actions
-
-## Project Structure
-
-```text
-support-desk/
-├── backend/
-├── frontend/
-├── docker/
-├── docs/
-├── .github/
-├── compose.yaml
-└── README.md
-```
-
-## Status
-
-🚧 Work in progress.
-
-The project is currently in its initial architecture and setup phase.
-
-## License
-
-This project is licensed under the MIT License.
+[MIT](LICENSE).
