@@ -11,8 +11,7 @@ class AuthenticatedUserResource extends JsonResource
     {
         $department = $this->department;
         $memberships = $this->supportMemberships()
-            ->where('is_active', true)
-            ->whereHas('department', fn ($query) => $query->where('is_active', true))
+            ->activeInActiveDepartment()
             ->with('department')
             ->orderBy('department_id')
             ->get();
