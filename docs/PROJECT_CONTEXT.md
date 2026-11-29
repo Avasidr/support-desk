@@ -12,8 +12,8 @@ Support Desk es una plataforma de soporte interno departamental, independiente, 
 - Gestión de usuarios, departamentos, categorías y membresías: el modelo lo permite; alcance de pantallas/endpoints administrativos y operaciones de ciclo de vida aún por cerrar. No añadir multi-tenancy SaaS sin acuerdo; el esquema actual representa una organización.
 - Testing unitario/integración/E2E, seguridad, Docker reproducible, CI/CD, Dependabot, README de instalación, memoria y defensa.
 
-## Estado al 28-11-2026
+## Estado al 29-11-2026
 
-El backend integrado en `150bca1` contiene el esquema PostgreSQL, los modelos y datos demo, la autenticación SPA y la autorización de lectura y gestión mediante Policies. El siguiente bloque de código será el hardening de credenciales, aislamiento de pruebas, permisos departamentales e instalación local. La autora ha recuperado el ZIP original del workflow para revisarlo después de ese bloque.
+El backend integrado en `150bca1` contiene el esquema PostgreSQL, los modelos y datos demo, la autenticación SPA y la autorización mediante Policies. El PR documental #5 quedó integrado en `091398c`. En `feature/security-hardening`, el bloque A pasó dos ensayos y la transición real de PostgreSQL. La revisión final cerró la rotación demo y la suite de la instancia real pasó 39 pruebas con 308 aserciones. El cierre para el PR #6 reprodujo ese resultado en una instalación limpia y verificó el respaldo posterior a la rotación en otra instancia aislada. Tras integrarlo se retomará el ZIP recuperado de Ticket Workflow.
 
 El roadmap conserva la API, los adjuntos, las notificaciones, Reverb, las métricas, la SPA y la entrega académica con presupuesto obligatorio de 0 €. El [roadmap](ROADMAP.md) recoge las fases y el [diario](DEVELOPMENT_LOG.md) identifica la evidencia disponible para cada hito.

@@ -26,13 +26,14 @@ Infraestructura: cache, cache_locks, jobs, job_batches, failed_jobs, migrations,
 
 La auditoría aplicó la configuración de PHPUnit y la carga de configuración de Laravel, sin arrancar la suite. En transacciones de solo lectura, `SELECT current_database()` devolvió `support_desk_test` con la configuración de testing y `support_desk` con la de desarrollo. Ambas bases tenían 11 migraciones registradas y 17 tablas en `public`. Los recuentos de desarrollo coincidieron con los datos demo descritos arriba.
 
-El puerto está ligado a `127.0.0.1`. El rol efectivo de testing era superusuario y tenía permiso de conexión a desarrollo. `compose.yaml` contiene una contraseña literal en Git. El volumen persistente `postgres_data` ya está inicializado. Cambiar la variable de Compose afecta a futuras inicializaciones y, por sí solo, deja vigente la contraseña del rol existente.
+El puerto está ligado a `127.0.0.1`. El rol efectivo de testing era superusuario y tenía permiso de conexión a desarrollo. En aquella revisión, `compose.yaml` contenía una contraseña literal posteriormente invalidada. El volumen persistente `postgres_data` ya está inicializado. Cambiar la variable de Compose afecta a futuras inicializaciones y, por sí solo, deja vigente la contraseña del rol existente.
 
-## Roles objetivo del hardening
+## Roles efectivos en el clúster de trabajo
 
-La separación de responsabilidades está acordada y pendiente de implementación. Los nombres de la tabla son propuestas. Se confirmarán tras inventariar el clúster.
+La matriz se aplicó al volumen original el 29-11-2026 y se verificó con conexiones TCP nuevas antes y después de la recreación. El login heredado fue rotado y deshabilitado. El [informe del corte](SECURITY_HARDENING.md) recoge las comparaciones de estructura y contenido.
 
-| Rol propuesto | Responsabilidad y alcance |
+
+| Rol | Responsabilidad y alcance |
 |---|---|
 | `support_desk_admin` | Administración de PostgreSQL, bases, roles, permisos y recuperación. Credencial reservada al aprovisionamiento y mantenimiento. |
 | `support_desk_owner` | Propiedad de los objetos de desarrollo y ejecución de migraciones en `support_desk`. La credencial estará disponible solo durante la migración o el mantenimiento autorizado. |
@@ -41,8 +42,10 @@ La separación de responsabilidades está acordada y pendiente de implementació
 
 ## Transición del volumen existente y verificación
 
+El corte siguió el [procedimiento de transición de un volumen heredado](SECURITY_HARDENING.md#procedimiento-de-transición-de-un-volumen-heredado). Para otro volumen, volver a comprobar los siguientes criterios.
+
 1. Inventariar sesiones, consumidores, roles, atributos y membresías, incluidos los permisos heredados y la posibilidad de asumir otros roles. Revisar los propietarios de cada base, esquema, tabla y secuencia, así como las concesiones explícitas y las de `PUBLIC`. Registrar permisos por defecto y recuentos de referencia. Antes de cambiar la propiedad o revocar acceso, verificar una conexión administrativa independiente y preparar una copia de seguridad privada recuperable.
-2. Transferir al rol propietario los objetos de desarrollo que deban gestionar las migraciones. Revisar también quién posee la base y el esquema, pues la propiedad puede conferir facultades aunque no aparezcan en las concesiones explícitas. Para los objetos existentes, conceder al rol de aplicación `CONNECT`, `USAGE` del esquema y únicamente las operaciones de tablas y secuencias necesarias. Revisar `CREATE` efectivo en los esquemas accesibles. Para objetos futuros, definir privilegios por defecto en el esquema para el rol que realmente los creará y aplicar las excepciones específicas en cada migración.
+2. Transferir al propietario los objetos que gestionan las migraciones. En desarrollo, conceder a APP `CONNECT`, `USAGE` del esquema y las operaciones precisas por tabla, columna y secuencia. Revisar la propiedad y el permiso efectivo de `CREATE` en todos los esquemas accesibles. Para objetos futuros aplicar la política de migraciones de ADR-21.
 3. Conceder acceso explícito a los consumidores necesarios y retirar el `CONNECT` a desarrollo concedido a `PUBLIC` y a cualquier rol que pueda usar testing. Revisar propiedad y privilegios efectivos antes de revocar. El rol de testing deberá carecer de superusuario y de vías directas, heredadas o por propiedad para volver a concederse acceso. Verificar también los permisos efectivos de desarrollo sobre la base de pruebas.
 4. Con autorización operativa, preparar recuperación privada y acceso administrativo comprobado. Configurar y verificar los nuevos consumidores, rotar en PostgreSQL la credencial expuesta y actualizar las configuraciones privadas y los servicios afectados. Comprobar con conexiones nuevas que las credenciales autorizadas funcionan y la anterior falla. Si falla el cambio, recuperar el acceso con el administrador y una credencial privada nueva. Conservar las dos bases y el volumen durante toda la operación.
 5. Validar que el mismo login de testing conecta a la base de pruebas y que PostgreSQL rechaza su conexión a desarrollo por falta de permiso. Contrastar el resultado con `has_database_privilege` y revisar sesiones previas, dado que revocar `CONNECT` afecta a conexiones nuevas. Cerrar el bloque contrastando migraciones y recuentos con la referencia inicial.
@@ -51,4 +54,10 @@ Si una migración o una conexión habitual pierde permisos, detener la transici�
 
 ## Instalaciones nuevas y CI
 
-Preparar un procedimiento de aprovisionamiento reproducible con ejemplos sin secretos y credenciales privadas por proceso. El administrador preparará ambas bases y sus permisos. Las migraciones de desarrollo se ejecutarán como `support_desk_owner`, el backend se iniciará como `support_desk_app` y la preparación y ejecución de pruebas se hará como `support_desk_test_user`. CI usará un clúster aislado y secretos propios. Validar allí los accesos sobre objetos existentes y sobre una tabla y secuencia creadas por una migración posterior, la ausencia de DDL permanente en el rol de aplicación y la denegación de conexión de testing a desarrollo.
+En una instalación nueva, ADMIN aprovisiona roles y bases, OWNER migra desarrollo y TEST migra testing. Tras las once migraciones iniciales, aplicar `docker/postgres/03-runtime.sql` y continuar con las migraciones posteriores. El manifiesto verifica el registro exacto de esas once migraciones antes de conceder permisos. Así se respeta cualquier revocación posterior tanto en instalaciones nuevas como en actualizaciones. El [procedimiento de instalación y CI](SECURITY_HARDENING.md#instalación-aislada-y-ci) aplica el mismo reparto con secretos propios en cada clúster.
+
+### Permisos en migraciones posteriores
+
+Para cada migración que cambie el acceso de APP, incluir las sentencias precisas de `GRANT` o `REVOKE` en la propia migración, o invocar desde ella un archivo SQL versionado con esas sentencias. En desarrollo las ejecuta OWNER en la transacción de la migración. Comprobar el destino e identidad efectivos al aplicar el tramo de permisos. En testing, TEST crea los objetos de su base y APP queda fuera de ella. Si el cambio admite rollback, su `down()` debe restaurar también los permisos afectados de los objetos que sigan existiendo.
+
+Así, `php artisan migrate --env=migration` aplica en la misma actualización tanto el esquema como los permisos nuevos, también al reproducir el historial en una instalación limpia de CI. La revisión de cada cambio cubre acceso permitido y denegado, uso de las secuencias necesarias y coherencia del manifiesto inicial en instalaciones nuevas. Un objeto al que APP no accede queda restringido. `ALTER DEFAULT PRIVILEGES` mantiene esa base restrictiva para el rol creador. Una concesión automática a APP alcanzaría también futuras tablas administrativas o secuencias que el backend nunca utiliza.

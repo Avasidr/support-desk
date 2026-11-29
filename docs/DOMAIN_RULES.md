@@ -1,6 +1,6 @@
 # Reglas de dominio
 
-Los roles se acumulan y los permisos de gestión se evalúan por separado de la lectura. La base de autorización está integrada en `150bca1`. Las reglas de departamentos inactivos se completarán en hardening. Las reglas de workflow son criterios de aceptación del ZIP recuperado, pendiente de revisión e integración.
+Los roles se acumulan y los permisos de gestión se evalúan por separado de la lectura. La base de autorización está integrada en `150bca1`. La rama de hardening incorpora el filtro de departamentos inactivos y se validó en la copia restaurada y en la instalación temporal nueva. Las reglas de workflow son criterios de aceptación del ZIP recuperado, pendiente de revisión e integración.
 
 ## Roles y acceso
 - `USER`, `ADMIN` son roles globales. `AGENT`, `LEAD` pertenecen a `department_support_memberships`, no a `users.role`. Una persona puede prestar soporte a varios departamentos.
@@ -13,7 +13,7 @@ Los roles se acumulan y los permisos de gestión se evalúan por separado de la 
 
 Una membresía concede soporte cuando el usuario, la membresía y el departamento de destino están activos. Desactivar el departamento suspende los permisos de soporte derivados de sus membresías y conserva los tickets históricos. El solicitante, los lectores autorizados por visibilidad y el `ADMIN` global activo conservan sus derechos independientes. Al reactivar el departamento recuperan acceso de soporte quienes sigan teniendo una membresía activa y sean elegibles por rol y asignación.
 
-`accepts_tickets` controla la admisión de altas y transferencias. Ambas operaciones requieren un destino activo que acepte tickets. Un departamento activo con `accepts_tickets=false` puede seguir atendiendo sus tickets existentes. En `150bca1`, `AuthenticatedUserResource` filtra departamentos inactivos y `TicketAccess` todavía solo filtra la actividad de la membresía. El criterio acordado deberá ser común al recurso, las Policies, las consultas de visibilidad y las futuras Actions.
+`accepts_tickets` controla la admisión de altas y transferencias. Ambas operaciones requieren un destino activo que acepte tickets. Un departamento activo con `accepts_tickets=false` puede seguir atendiendo sus tickets existentes. En el bloque A, `AuthenticatedUserResource` y `TicketAccess` usan el mismo scope de membresía y departamento activos. Las Policies delegan en ese servicio. La regresión de desactivación, reactivación y derechos independientes pasó en los dos entornos temporales del ensayo. Las futuras Actions deberán reutilizar el criterio.
 
 ## Workflow (paquete entregado, pendiente de validación)
 | Desde | Transiciones ordinarias |
