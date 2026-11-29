@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\TicketPriority;
+use App\Models\Category;
 use App\Models\Department;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -20,6 +21,7 @@ class CategoryFactory extends Factory
             'sort_order' => 0,
         ];
     }
+
     public function childOf(Category $parent): static
     {
         return $this->state(fn () => [

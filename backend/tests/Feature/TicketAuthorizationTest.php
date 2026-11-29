@@ -13,13 +13,15 @@ use App\Models\TicketAttachment;
 use App\Models\TicketMessage;
 use App\Models\User;
 use App\Services\Authorization\TicketAccess;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Tests\TestCase;
 
 class TicketAuthorizationTest extends TestCase
 {
-    private bool $transactionStarted = false;
+    use DatabaseTransactions;
+
     private Department $origin;
     private Department $destination;
     private User $requester;
@@ -35,13 +37,6 @@ class TicketAuthorizationTest extends TestCase
     {
         parent::setUp();
 
-        if (! app()->environment('testing') || DB::connection()->getDriverName() !== 'pgsql'
-            || DB::selectOne('SELECT current_database() AS name')->name !== 'support_desk_test') {
-            throw new \RuntimeException('Authorization tests require support_desk_test.');
-        }
-        DB::beginTransaction();
-        $this->transactionStarted = true;
-
         $this->origin = Department::factory()->create();
         $this->destination = Department::factory()->create();
         $this->requester = User::factory()->create(['department_id' => $this->origin->id]);
@@ -56,14 +51,6 @@ class TicketAuthorizationTest extends TestCase
         }
         DepartmentSupportMembership::factory()->lead()->create(['user_id' => $this->lead->id, 'department_id' => $this->destination->id]);
         $this->ticket = $this->makeTicket(TicketVisibility::PRIVATE);
-    }
-
-    protected function tearDown(): void
-    {
-        if ($this->transactionStarted) {
-            DB::rollBack();
-        }
-        parent::tearDown();
     }
 
     private function makeTicket(TicketVisibility $visibility, ?User $assignee = null): Ticket
@@ -153,6 +140,46 @@ class TicketAuthorizationTest extends TestCase
         $this->agent->supportMemberships()->update(['is_active' => false]);
         $this->assertFalse(Gate::forUser($this->agent)->allows('manage', $this->ticket));
         $this->assertFalse(Gate::forUser($this->agent)->allows('view', $this->ticket));
+    }
+
+    public function test_department_activity_controls_support_and_preserves_independent_rights(): void
+    {
+        $departmentTicket = $this->makeTicket(TicketVisibility::DEPARTMENT);
+        $organizationTicket = $this->makeTicket(TicketVisibility::ORGANIZATION);
+        $ownTicket = Ticket::factory()->create([
+            'requester_id' => $this->agent->id,
+            'destination_department_id' => $this->destination->id,
+        ]);
+        $note = TicketMessage::factory()->create(['ticket_id' => $this->ticket->id, 'type' => TicketMessageType::INTERNAL]);
+        $access = app(TicketAccess::class);
+        $this->destination->update(['accepts_tickets' => false]);
+        config(['sanctum.stateful' => ['127.0.0.1:5173']]);
+        $this->peer->supportMemberships()->update(['is_active' => false]);
+
+        foreach ([true, false, true] as $active) {
+            $this->destination->update(['is_active' => $active]);
+            foreach ([$this->lead, $this->agent] as $member) {
+                $gate = Gate::forUser($member);
+                $this->assertSame($active, $gate->allows('manage', $this->ticket));
+                $this->assertSame($active, $gate->allows('view', $note));
+                $this->assertSame($active, $access->visibleTickets($member)->whereKey($this->ticket->id)->exists());
+                Auth::forgetGuards();
+                $response = $this->actingAs($member, 'web')->withHeader('Origin', 'http://127.0.0.1:5173')
+                    ->getJson('/api/auth/me')->assertOk()->assertJsonPath('data.id', $member->id)
+                    ->assertJsonCount($active ? 1 : 0, 'data.support_memberships');
+                if ($active) {
+                    $response->assertJsonPath('data.support_memberships.0.department_id', $this->destination->id);
+                }
+            }
+            $this->assertFalse(Gate::forUser($this->peer)->allows('manage', $this->ticket));
+            $this->assertTrue(Gate::forUser($this->agent)->allows('comment', $ownTicket));
+            $this->assertSame($active, Gate::forUser($this->agent)->allows('viewInternal', $ownTicket));
+            $this->assertTrue(Gate::forUser($this->requester)->allows('comment', $this->ticket));
+            $this->assertFalse(Gate::forUser($this->requester)->allows('view', $note));
+            $this->assertTrue(Gate::forUser($this->colleague)->allows('view', $departmentTicket));
+            $this->assertTrue(Gate::forUser($this->outsider)->allows('view', $organizationTicket));
+            $this->assertTrue(Gate::forUser($this->admin)->allows('manage', $this->ticket));
+        }
     }
 
     public function test_ticket_query_matches_individual_policy_and_preserves_existing_filters(): void

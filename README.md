@@ -7,13 +7,19 @@ Plataforma de soporte interno por departamentos y proyecto final del grado de De
 - Backend Laravel con PostgreSQL en Docker Compose. El dominio cuenta con categorías jerárquicas, tickets con ULID público, mensajes, historial y metadatos de adjuntos.
 - Autenticación SPA con Sanctum, sesiones, cookies y CSRF. El backend incluye login, consulta del usuario autenticado y logout.
 - Autorización mediante Policies y `TicketAccess`. La consulta distingue solicitante, lectores y soporte departamental, y filtra contenido interno y adjuntos según permisos.
-- Datos de demostración con 54 tickets en seis estados y 12 usuarios. La última suite registrada en `150bca1` pasó 22 tests con 190 aserciones.
+- Datos ficticios con 54 tickets en seis estados y 12 usuarios. PostgreSQL separa administración, migraciones, aplicación y testing. En el clúster local endurecido pasaron 39 pruebas y 308 aserciones.
 
 ## Próximas fases
 
-El siguiente bloque técnico será el hardening de PostgreSQL, de la preparación de PHPUnit y de los permisos en departamentos inactivos. Después se revisará el paquete recuperado de Ticket Workflow para integrar las operaciones de asignación, respuesta, cambio de estado, transferencia, cierre y reapertura.
+El siguiente bloque es la revisión del paquete recuperado de Ticket Workflow para integrar asignación, respuesta, cambio de estado, transferencia, cierre y reapertura. La autora y Auri revisaron el cierre de Security Hardening. La suite de 39 pruebas también pasó en una instalación limpia. Ticket Workflow comenzará tras integrar el PR #6.
 
 El alcance incluye API REST de tickets, búsqueda y paginación, adjuntos privados, notificaciones persistentes, correo asíncrono, canales privados con Reverb y dashboard de métricas. La SPA prevista utiliza Vue 3, TypeScript, Vite, Tailwind, Pinia, TanStack Query y Vue Router. Vitest, Playwright, la dockerización completa, CI/CD con GitHub Actions y Dependabot forman parte del roadmap.
+
+## Configuración de PostgreSQL
+
+El Compose local obtiene `POSTGRES_ADMIN_PASSWORD` desde el archivo privado `.env` de la raíz. Laravel usa `backend/.env` con la identidad de aplicación. Las migraciones y PHPUnit usan respectivamente `backend/.env.migration` y `backend/.env.testing`. Los ejemplos versionados indican las variables necesarias. Reservar la credencial administrativa para aprovisionamiento y recuperación.
+
+Para una instalación nueva, seguir el orden de creación de roles y bases, migraciones y concesiones de runtime. Un volumen ya endurecido arranca con sus archivos privados y su volumen existente. Las instrucciones de instalación, recuperación y comprobación de identidades están en el [procedimiento de PostgreSQL](docs/SECURITY_HARDENING.md).
 
 ## Documentación
 

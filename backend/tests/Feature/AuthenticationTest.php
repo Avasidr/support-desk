@@ -3,22 +3,16 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
 {
-    private bool $transactionStarted = false;
+    use DatabaseTransactions;
 
     protected function setUp(): void
     {
         parent::setUp();
-
-        // Do not use RefreshDatabase here: verify the target before any writes.
-        if (! app()->environment('testing') || DB::connection()->getDriverName() !== 'pgsql'
-            || DB::selectOne('SELECT current_database() AS name')->name !== 'support_desk_test') {
-            throw new \RuntimeException('Authentication tests require the separate support_desk_test PostgreSQL database.');
-        }
 
         config([
             'sanctum.stateful' => ['127.0.0.1:5173'],
@@ -26,17 +20,6 @@ class AuthenticationTest extends TestCase
             'cache.default' => 'array',
         ]);
         $this->withHeader('Origin', 'http://127.0.0.1:5173');
-
-        DB::beginTransaction();
-        $this->transactionStarted = true;
-    }
-
-    protected function tearDown(): void
-    {
-        if ($this->transactionStarted) {
-            DB::rollBack();
-        }
-        parent::tearDown();
     }
 
     public function test_active_user_can_log_in_with_normalized_email(): void
