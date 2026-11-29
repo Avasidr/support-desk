@@ -4,6 +4,11 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 
+// The parallel coordinator boots this file before any PHPUnit test case.
+if (PHP_SAPI === 'cli' && ! empty($_SERVER['LARAVEL_PARALLEL_TESTING'])) {
+    throw new RuntimeException('Support Desk requires single-process database tests.');
+}
+
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__ . '/../routes/web.php',

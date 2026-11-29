@@ -13,14 +13,15 @@ use App\Models\TicketAttachment;
 use App\Models\TicketMessage;
 use App\Models\User;
 use App\Services\Authorization\TicketAccess;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Tests\TestCase;
 
 class TicketAuthorizationTest extends TestCase
 {
-    private bool $transactionStarted = false;
+    use DatabaseTransactions;
+
     private Department $origin;
     private Department $destination;
     private User $requester;
@@ -36,13 +37,6 @@ class TicketAuthorizationTest extends TestCase
     {
         parent::setUp();
 
-        if (! app()->environment('testing') || DB::connection()->getDriverName() !== 'pgsql'
-            || DB::selectOne('SELECT current_database() AS name')->name !== 'support_desk_test') {
-            throw new \RuntimeException('Authorization tests require support_desk_test.');
-        }
-        DB::beginTransaction();
-        $this->transactionStarted = true;
-
         $this->origin = Department::factory()->create();
         $this->destination = Department::factory()->create();
         $this->requester = User::factory()->create(['department_id' => $this->origin->id]);
@@ -57,14 +51,6 @@ class TicketAuthorizationTest extends TestCase
         }
         DepartmentSupportMembership::factory()->lead()->create(['user_id' => $this->lead->id, 'department_id' => $this->destination->id]);
         $this->ticket = $this->makeTicket(TicketVisibility::PRIVATE);
-    }
-
-    protected function tearDown(): void
-    {
-        if ($this->transactionStarted) {
-            DB::rollBack();
-        }
-        parent::tearDown();
     }
 
     private function makeTicket(TicketVisibility $visibility, ?User $assignee = null): Ticket
