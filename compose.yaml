@@ -5,9 +5,9 @@ services:
     restart: unless-stopped
 
     environment:
-      POSTGRES_DB: support_desk
-      POSTGRES_USER: support_desk
-      POSTGRES_PASSWORD: support_desk
+      POSTGRES_DB: postgres
+      POSTGRES_USER: support_desk_admin
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set the private admin password}
 
     ports:
       - "127.0.0.1:5432:5432"
@@ -16,7 +16,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
 
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U support_desk -d support_desk"]
+      test: ["CMD", "pg_isready", "-U", "support_desk_admin", "-d", "postgres"]
       interval: 5s
       timeout: 5s
       retries: 5

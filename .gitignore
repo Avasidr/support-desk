@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+!/backend/.env.testing.example
+!/backend/.env.migration.example
 
 # IDE
 .idea/
