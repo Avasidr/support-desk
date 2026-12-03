@@ -8,17 +8,17 @@ El monorepo contiene el backend modular Laravel y la configuración de PostgreSQ
 | Auth | Sanctum 4.5.0, sesiones, CSRF, CORS | Backend probado, navegador pendiente |
 | BD | PostgreSQL 17.11, Docker Compose | Clúster local endurecido, puerto en loopback y volumen original verificados |
 | Frontend | Vue 3, TypeScript, Vite, Tailwind, Pinia, TanStack Query, Vue Router | Planificado; verificar versiones reales al iniciar |
-| Pruebas | PHPUnit 12.5.35, Vitest y Playwright previstos | Workflow local validado con 62 pruebas y 646 aserciones. Navegador y frontend pendientes |
+| Pruebas | PHPUnit 12.5.35, Vitest y Playwright previstos | API local validada con 77 pruebas y 931 aserciones. Navegador y frontend pendientes |
 | Tiempo real | Laravel Reverb + cliente compatible (Echo previsto) | Pendiente |
 | Infra | Docker/Compose, GitHub Actions y Dependabot | BD en Docker; resto pendiente |
 
 ## Flujo backend
 
-Hoy la API gestiona sesiones y las consultas de tickets se centralizan en `App\Services\Authorization\TicketAccess`. Los modelos ya usan enum casts, relaciones y ULID público para el binding de tickets.
+La API gestiona sesiones y tickets. Las reglas de visibilidad de las consultas se centralizan en `App\Services\Authorization\TicketAccess`. Los modelos ya usan enum casts, relaciones y ULID público para el binding de tickets.
 
 Cada Action expone un caso de uso y delega en `TicketWorkflow`. Para modificar un ticket, el servicio abre la transacción, bloquea y recarga la fila con `lockForUpdate()`, recarga el actor y ejecuta la Policy. La escritura y su historial se confirman juntos. El alta deriva el solicitante y su departamento en el servidor. `TicketTransitions` comprueba la matriz de estados ordinarios y `TicketPriorityResolver` valida la cadena de categorías hasta la raíz.
 
-Los filtros de contenido de `TicketAccess` comprueban en SQL el destino y la asignación actuales al ejecutar la consulta. Así, una relación Eloquent cargada antes de una transferencia conserva su utilidad para identificar el ticket y sus permisos se vuelven a evaluar. La futura API delegará en las mismas Actions después de validar la entrada. Los Resources y el contrato HTTP de errores siguen pendientes.
+Los filtros de contenido de `TicketAccess` comprueban en SQL el destino y la asignación actuales al ejecutar la consulta. Así, una relación Eloquent cargada antes de una transferencia conserva su utilidad para identificar el ticket y sus permisos se vuelven a evaluar. Los Form Requests validan los campos de cada operación y los controladores llaman a las Actions. El binding busca el ULID dentro del conjunto visible. `TicketListing` aplica filtros, ordenación y paginación y precarga las referencias de cada resumen. Los Resources enumeran los campos públicos. La fecha de última actividad del lector se calcula con el contenido público del ticket para proteger también el orden del listado. [Contrato HTTP](API.md)
 
 ## API existente
 - GET `/sanctum/csrf-cookie`
@@ -44,4 +44,4 @@ El perfil y las Policies comparten el scope de membresías activas. Antes de act
 
 
 ## Contratos pendientes
-API tickets: definir rutas y DTO/Resources a partir de firmas reales de Actions; list/detail/create, catálogo de destinos/categorías, técnicos elegibles, comentarios, acciones de workflow, adjuntos, notificaciones y métricas. No inventar contratos ya acordados si no aparecen en código. Validar paginación, filtros agrupados, ordenación allowlist, N+1, protección contra IDOR y serialización de timeline. En Vue: store de sesión, router guards, cliente HTTP con credenciales/CSRF, queries/cache e invalidación, manejo de 401/403/422, UI accesible. Canal privado autorizado por ticket/usuario, payload mínimo y eventos post-commit; revisar revocación de acceso al cambiar asignación/departamento.
+Quedan por diseñar los contratos de adjuntos privados, notificaciones y métricas. La SPA deberá gestionar sesión, credenciales y CSRF, navegación accesible e invalidación después de cada operación. Los canales privados deberán volver a evaluar el acceso tras cambios de asignación o destino.

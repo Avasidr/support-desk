@@ -124,5 +124,42 @@ En la instancia de trabajo se verificó la denegación TCP de TEST a desarrollo.
 
 El siguiente bloque funcional tras integrar este PR es la API REST de tickets. La coordinación de escrituras concurrentes de membresías, categorías y departamentos queda pendiente para la fase de administración.
 
+## 03-12-2026 · API REST de tickets validada localmente
+
+GitHub confirmó el squash del PR #7 en `60f596a`. El árbol completo coincidió con `d2ffe35`. Tras el avance rápido de `main` se retiraron la rama local integrada y la referencia remota obsoleta. La implementación está en `feature/ticket-api`, pendiente de commit y publicación.
+
+El contrato abarca 15 rutas de tickets y ocho de catálogos y filtros. Las once escrituras pasan por las Actions existentes. La API calcula la última actividad visible para evitar que una nota interna modifique la posición del ticket en la bandeja del solicitante. Las referencias usadas para filtrar proceden de tickets visibles. La jerarquía de selección se consulta desde raíces válidas. [Contrato para el frontend](API.md)
+
+| Comprobación | Resultado |
+|---|---|
+| Antes de escribir | Writer y login `support_desk_test_user` en `support_desk_test`, guard previo a traits y denegación TCP explícita a desarrollo con la misma identidad |
+| Referencia de partida | 62 pruebas, 646 aserciones |
+| Nuevas pruebas HTTP | 11 pruebas, 224 aserciones. El listado de 25 filas y el de una fila ejecutaron el mismo número de consultas en la regresión |
+| Suite completa secuencial | 73 pruebas, 870 aserciones, incluida la contención entre dos conexiones PostgreSQL |
+| HTTP con privilegios APP | 23 rutas, login, logout, sesión en BD y rechazo 419 sin CSRF. El ticket terminó en `RECEIVED` tras reapertura. Identidad y login APP, sin CREATE en el esquema ni INSERT en usuarios |
+| Desarrollo | Huella conjunta de las filas y recuentos en ocho tablas de dominio idéntica antes y después, con 54 tickets y 12 usuarios |
+| Auditoría de Composer | `composer audit --locked` y `composer audit --locked --no-dev` finalizaron sin avisos de vulnerabilidad |
+
+En el primer aprovisionamiento desechable, el guard de inventario detectó que la imagen había creado una base adicional con el nombre del administrador. Se repitió en un contenedor nuevo declarando `POSTGRES_DB=postgres`. El ensayo final usó PostgreSQL en memoria, puerto de loopback aleatorio y secretos propios. El servidor HTTP y su contenedor efímero se detuvieron al finalizar. Los entornos y respaldos anteriores se conservaron.
+
+Se revisaron el índice único de ULID, los compuestos de colas, solicitante y visibilidad, y los de cronología por ticket y fecha. La búsqueda se limita al ULID exacto y al asunto. El patrón de subcadena del asunto y la ordenación por actividad visible pueden requerir trabajo proporcional al conjunto candidato. La demo y las regresiones funcionales no miden rendimientos de producción. Esta entrega utiliza el esquema y los privilegios existentes.
+
+El próximo paso es revisar conjuntamente el diff y el contrato, especialmente las vistas de lector y gestor y la invalidación tras una transferencia. La publicación requiere autorización de la autora. Los adjuntos privados son el siguiente bloque funcional del roadmap.
+
+## 03-12-2026 · Revisión de entrega de la API de tickets
+
+La autora y Auri aceptaron la arquitectura y el contrato HTTP. La revisión de los 34 archivos de entrega contrastó las 23 combinaciones de método y ruta con `docs/API.md`, las Policies y los Resources. Las once escrituras siguen delegando en las Actions. Las opciones de asignación usan el mismo criterio de elegibilidad que el workflow.
+
+Se acotaron los años al intervalo 0001–9999, la búsqueda a texto UTF-8 y los identificadores de escritura a valores numéricos enteros positivos. Una regresión compara los JSON completos del lector, incluidos los enlaces y los totales, antes y después de una nota interna. Otra comprueba que las entradas inválidas sobre un ticket oculto o inexistente reciben el mismo 404. Las pruebas de fechas cubren ambos extremos del día bisiesto en UTC y la búsqueda literal de `!`, `_` y `%`.
+
+| Comprobación de cierre | Resultado |
+|---|---|
+| Pruebas HTTP de tickets | 15 pruebas, 285 aserciones |
+| Suite completa secuencial | 77 pruebas, 931 aserciones en `support_desk_test` con `support_desk_test_user`. Se verificaron identidad del writer y rechazo TCP a desarrollo antes de las escrituras |
+| HTTP con APP | Las 23 rutas, login, logout y un 419 sin CSRF se verificaron de nuevo en un PostgreSQL efímero. También pasaron los casos de fechas extremas, búsqueda literal, codificación inválida e identificador booleano. Reapertura final en `RECEIVED` |
+| Demo | Coincidieron la huella y los recuentos de las ocho tablas de dominio antes y después, incluidos 54 tickets y 12 usuarios |
+
+El rendimiento de la búsqueda por subcadena y la ordenación por actividad visible se medirá con datos de volumen representativo. La prueba E2E en navegador corresponde al bloque de la SPA. El próximo hito es la integración del PR de la API. A continuación se abordará la gestión privada de adjuntos.
+
 ## Plantilla para futuras sesiones
 Fecha / rama / commit o PR / cambios / tests ejecutados y resultados / riesgos o decisiones / siguiente paso. Distinguir hechos, diseño y trabajo pendiente; registrar cambios en ROADMAP y DECISIONS cuando corresponda.

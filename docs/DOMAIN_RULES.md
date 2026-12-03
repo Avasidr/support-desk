@@ -1,6 +1,6 @@
 # Reglas de dominio
 
-Los roles se acumulan y los permisos de gestión se evalúan por separado de la lectura. La base de autorización está integrada en `150bca1`. La rama de hardening incorpora el filtro de departamentos inactivos y se validó en la copia restaurada y en la instalación temporal nueva. Las reglas de workflow se aplican en las Actions de `feature/ticket-workflow` y se verifican directamente, sin pasar por HTTP.
+Los roles se acumulan y los permisos de gestión se evalúan por separado de la lectura. La base de autorización está integrada en `150bca1`. La rama de hardening incorpora el filtro de departamentos inactivos y se validó en la copia restaurada y en la instalación temporal nueva. El PR #7 integró las Actions del workflow. Las pruebas ejercitan las reglas tanto directamente como a través de HTTP.
 
 ## Roles y acceso
 - `USER`, `ADMIN` son roles globales. `AGENT`, `LEAD` pertenecen a `department_support_memberships`, no a `users.role`. Una persona puede prestar soporte a varios departamentos.
@@ -36,8 +36,15 @@ CloseTicket permite cerrar un ticket no cerrado; ReopenTicket solo CLOSED -> REC
 - Cierre exige resolución no vacía, actor y fecha de cierre; autoasignación si elegible, no marca primera respuesta por sí solo. Cerrado no se modifica excepto reapertura. Reapertura exige motivo, limpia campos de cierre, conserva asignación si sigue siendo elegible, preserva resolución histórica. Resolución y motivo visibles para lectores autorizados. No hay borrado de tickets.
 - `TicketWorkflow` recarga y bloquea fila, recarga actor y autoriza dentro de `DB::transaction(..., 3)`. Operaciones e historial atómicos. La prueba de doble reclamación observa con `pg_blocking_pids()` que el segundo escritor espera al primero y comprueba la denegación tras el commit. Para futuras mutaciones de membresías y departamentos revisar coordinación de locks.
 
+## Visibilidad en HTTP
+
+Los totales y las sugerencias de filtros se obtienen del conjunto visible. Para un lector, la última actividad es la fecha más reciente entre el alta, los mensajes públicos y las actividades públicas. Esa misma fecha determina el orden de su bandeja. La incorporación de una nota interna solo cambia la cronología de gestión. El detalle comunica las acciones y transiciones disponibles en el momento de la consulta. La operación vuelve a comprobar sus condiciones bajo bloqueo.
+
+Las futuras notificaciones, los eventos y canales privados de Reverb, las métricas y los adjuntos deberán calcular destinatarios, fechas, conteos y metadatos sobre el contenido visible para el actor en ese momento. Una nota interna debe conservar la respuesta observable por un lector, incluida su posición en la bandeja. Al transferir el ticket se vuelve a evaluar el acceso también al historial previo y a los archivos asociados.
+
 ## Actions
-CreateTicket, AddTicketMessage, ClaimTicket, AssignTicket, UnassignTicket, ChangeTicketStatus, ChangeTicketPriority, ChangeTicketCategory, TransferTicket, CloseTicket, ReopenTicket. Servicios: TicketWorkflow, TicketTransitions, TicketPriorityResolver. Consultar firmas execute() reales antes de conectar controllers.
+
+CreateTicket, AddTicketMessage, ClaimTicket, AssignTicket, UnassignTicket, ChangeTicketStatus, ChangeTicketPriority, ChangeTicketCategory, TransferTicket, CloseTicket, ReopenTicket. Servicios: TicketWorkflow, TicketTransitions, TicketPriorityResolver. Los controladores de tickets delegan las mutaciones en estas once Actions. [Contrato HTTP](API.md)
 
 ### Firmas implementadas
 
