@@ -47,12 +47,18 @@ class TicketAccess
 
     public function canManage(User $user, Ticket $ticket): bool
     {
+        return $this->manageableTickets($user)->whereKey($ticket->getKey())->exists();
+    }
+
+    public function manageableTickets(User $user, ?Builder $query = null): Builder
+    {
+        $query ??= Ticket::query();
         if (! $user->is_active || $user->id === null) {
-            return false;
+            return $query->whereRaw('1 = 0');
         }
 
-        return $this->isAdmin($user) || Ticket::query()->whereKey($ticket->getKey())
-            ->where(fn (Builder $support) => $this->departmentalSupport($support, $user))->exists();
+        return $this->isAdmin($user) ? $query
+            : $query->where(fn (Builder $support) => $this->departmentalSupport($support, $user));
     }
 
     /** Departmental support predicates, evaluated against the current ticket row. */

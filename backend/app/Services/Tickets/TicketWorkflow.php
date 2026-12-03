@@ -8,9 +8,9 @@ use App\Enums\TicketMessageType as MessageType;
 use App\Enums\TicketPriority as Priority;
 use App\Enums\TicketStatus as Status;
 use App\Enums\TicketVisibility as Visibility;
+use App\Exceptions\TicketStateConflict;
 use App\Models\Category;
 use App\Models\Department;
-use App\Models\DepartmentSupportMembership;
 use App\Models\Ticket;
 use App\Models\TicketActivity;
 use App\Models\TicketMessage;
@@ -86,18 +86,13 @@ final class TicketWorkflow
     private function activeTicket(Ticket $ticket): void
     {
         if ($ticket->status === Status::CLOSED) {
-            $this->fail('status', 'Closed tickets must be reopened before modification.');
+            throw TicketStateConflict::withMessages(['status' => 'Closed tickets must be reopened before modification.']);
         }
     }
 
     private function eligible(int $userId, int $departmentId): bool
     {
-        return DepartmentSupportMembership::query()
-            ->activeInActiveDepartment()
-            ->where('user_id', $userId)
-            ->where('department_id', $departmentId)
-            ->whereHas('user', fn ($query) => $query->where('is_active', true))
-            ->exists();
+        return User::eligibleForAssignment($departmentId)->whereKey($userId)->exists();
     }
 
     private function assignment(Ticket $ticket, User $actor, ?int $assigneeId): void
@@ -160,7 +155,11 @@ final class TicketWorkflow
         return DB::transaction(function () use ($actor, $ticket, $ability, $operation, $allowClosed) {
             $current = Ticket::query()->lockForUpdate()->findOrFail($ticket->getKey());
             $actor = User::query()->findOrFail($actor->getKey());
-            Gate::forUser($actor)->authorize($ability, $current);
+            $decision = Gate::forUser($actor)->inspect($ability, $current);
+            if ($decision->denied() && ! $this->access->canView($actor, $current)) {
+                $decision->asNotFound();
+            }
+            $decision->authorize();
             if (! $allowClosed) {
                 $this->activeTicket($current);
             }
@@ -336,7 +335,7 @@ final class TicketWorkflow
     {
         return $this->mutate($actor, $ticket, 'reopen', function (Ticket $current, User $actor) use ($reason) {
             if ($current->status !== Status::CLOSED) {
-                $this->fail('status', 'Only closed tickets can be reopened.');
+                throw TicketStateConflict::withMessages(['status' => 'Only closed tickets can be reopened.']);
             }
             $reason = $this->text($reason, 'reason');
             if ($current->assigned_to_id !== null && ! $this->eligible((int) $current->assigned_to_id, (int) $current->destination_department_id)) {

@@ -23,6 +23,7 @@
 | ADR-19 | Validar toda la cadena de categorías | Conservar la primera prioridad encontrada y comprobar hasta la raíz actividad, departamento y ciclos. Verificado en la rama de workflow |
 | ADR-20 | Acceso histórico tras transferencia según permisos actuales | Los gestores del nuevo destino heredan la lectura de todo el historial. El equipo anterior pierde el acceso de soporte derivado del origen. Se conserva la visibilidad de cada elemento. Verificado en la rama de workflow |
 | ADR-21 | Cuatro roles PostgreSQL para administración, migraciones de desarrollo, aplicación y testing | Aplicados al volumen original. Privilegios efectivos y aislamiento comprobados tras la recreación. [Roles y alcance](DATABASE.md) |
+| ADR-22 | Contrato HTTP de tickets por caso de uso | Resolver el ULID sobre tickets visibles. Distinguir recurso oculto (404), operación denegada (403), conflicto de estado (409) y entrada inválida (422). Las mutaciones delegan en las Actions. Las creaciones devuelven 201 y los demás comandos 204. [Contrato y ejemplos](API.md) |
 
 ## Aplicación de ADR-21 en el bloque A
 
@@ -37,6 +38,6 @@ La aplicación de ADR-08, ADR-17 y ADR-20 en Ticket Workflow aprovecha los permi
 - En la fase de administración, definir cómo coordinar los cambios concurrentes de membresías, categorías y departamentos con la autorización y la validación del workflow. El bloqueo actual serializa las mutaciones de un mismo ticket.
 
 - Para Reverb, concretar el mecanismo de revocación de canales y de invalidación de datos cuando cambie la asignación, la membresía o el destino. Los permisos que debe respetar ya están acordados.
-- Confirmar contratos API, reglas exactas de administración, política de 404 vs 403, destinatarios/visibilidad de notificaciones, métricas y UI. Las propuestas no son requisitos aprobados.
+- La autora y Auri revisaron el contrato implementado de tickets. Quedan por definir las reglas de administración, los destinatarios de notificaciones, las métricas y la UI.
 - Conservar los tres lotes privados y los cinco volúmenes de verificación hasta que se acuerde su destino. La política de retención definitiva y la configuración de producción siguen pendientes.
 - Confirmar requisitos formales y calendario de Universae. Documentación técnica del repo no equivale a memoria final.

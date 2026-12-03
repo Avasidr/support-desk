@@ -12,8 +12,10 @@ Leyenda: [x] integrado o diseño base acordado; [ ] pendiente. No representa por
 - [x] Aplicar y verificar Security Hardening en el entorno de trabajo. Cierre revisado con Auri e integrado en `bd2e845` mediante el PR #6.
 - [x] Implementar y validar localmente las 11 Actions y los tres servicios de Ticket Workflow. La suite incluye los 12 casos recuperados y once pruebas adicionales.
 - [x] Revisar `feature/ticket-workflow` con Auri y ejecutar las once Actions con APP en una instalación aislada de ADR-21.
-- [ ] Integrar el PR de Ticket Workflow tras su revisión en GitHub.
-- [ ] API REST: contratos, Controllers, Form Requests, Resources, catálogo y elegibilidad, listado/búsqueda/filtros/paginación/detalle, acciones, errores y permisos. Tests HTTP positivos y negativos; evitar filtraciones por relaciones, conteos y filtros OR.
+- [x] Integrar el PR #7 de Ticket Workflow. Árbol del squash `60f596a` idéntico al de `d2ffe35`.
+- [x] Implementar y validar localmente la API REST de tickets y catálogos. Pasaron 77 pruebas con 931 aserciones y se recorrieron las 23 rutas con el rol APP en PostgreSQL desechable. [Contrato](API.md)
+- [x] Revisar el contrato con la autora y Auri y verificar el diff de entrega con las regresiones de visibilidad y validación.
+- [ ] Integrar el PR de `feature/ticket-api` después de su revisión en GitHub. El siguiente bloque funcional es la gestión privada de adjuntos.
 - [ ] Adjuntos: subida validada (tamaño, MIME/extensiones permitidas, nombre seguro), almacenamiento privado, descarga autorizada, asociación correcta ticket/mensaje, limpieza ante errores y tests.
 - [ ] Notificaciones persistentes y correo asíncrono: reglas destinatarios, preferencias si se acuerdan, leídas/no leídas, colas y retry, no filtrar contenido. Correo local gratuito (p. ej. Mailpit como propuesta).
 - [ ] Reverb: eventos tras commit, canales privados y autorización/revocación, cliente Vue, reconexión/invalidation, tests. No sustituirlo por polling como solución final sin acuerdo.

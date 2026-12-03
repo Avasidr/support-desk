@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\UserRole;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -50,6 +52,12 @@ class User extends Authenticatable
     public function requestedTickets(): HasMany
     {
         return $this->hasMany(Ticket::class, 'requester_id');
+    }
+
+    #[Scope]
+    protected function eligibleForAssignment(Builder $query, int $departmentId): void
+    {
+        $query->where('is_active', true)->whereHas('supportMemberships', fn (Builder $memberships) => $memberships->activeInActiveDepartment()->where('department_id', $departmentId));
     }
 
     public function assignedTickets(): HasMany
