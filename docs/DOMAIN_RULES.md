@@ -1,6 +1,6 @@
 # Reglas de dominio
 
-Los roles se acumulan y los permisos de gestión se evalúan por separado de la lectura. La base de autorización está integrada en `150bca1`. La rama de hardening incorpora el filtro de departamentos inactivos y se validó en la copia restaurada y en la instalación temporal nueva. Las reglas de workflow son criterios de aceptación del ZIP recuperado, pendiente de revisión e integración.
+Los roles se acumulan y los permisos de gestión se evalúan por separado de la lectura. La base de autorización está integrada en `150bca1`. La rama de hardening incorpora el filtro de departamentos inactivos y se validó en la copia restaurada y en la instalación temporal nueva. Las reglas de workflow se aplican en las Actions de `feature/ticket-workflow` y se verifican directamente, sin pasar por HTTP.
 
 ## Roles y acceso
 - `USER`, `ADMIN` son roles globales. `AGENT`, `LEAD` pertenecen a `department_support_memberships`, no a `users.role`. Una persona puede prestar soporte a varios departamentos.
@@ -13,9 +13,9 @@ Los roles se acumulan y los permisos de gestión se evalúan por separado de la 
 
 Una membresía concede soporte cuando el usuario, la membresía y el departamento de destino están activos. Desactivar el departamento suspende los permisos de soporte derivados de sus membresías y conserva los tickets históricos. El solicitante, los lectores autorizados por visibilidad y el `ADMIN` global activo conservan sus derechos independientes. Al reactivar el departamento recuperan acceso de soporte quienes sigan teniendo una membresía activa y sean elegibles por rol y asignación.
 
-`accepts_tickets` controla la admisión de altas y transferencias. Ambas operaciones requieren un destino activo que acepte tickets. Un departamento activo con `accepts_tickets=false` puede seguir atendiendo sus tickets existentes. En el bloque A, `AuthenticatedUserResource` y `TicketAccess` usan el mismo scope de membresía y departamento activos. Las Policies delegan en ese servicio. La regresión de desactivación, reactivación y derechos independientes pasó en los dos entornos temporales del ensayo. Las futuras Actions deberán reutilizar el criterio.
+`accepts_tickets` controla la admisión de altas y transferencias. Ambas operaciones requieren un destino activo que acepte tickets. Un departamento activo con `accepts_tickets=false` puede seguir atendiendo sus tickets existentes. En el bloque A, `AuthenticatedUserResource` y `TicketAccess` usan el mismo scope de membresía y departamento activos. Las Policies delegan en ese servicio. La regresión de desactivación, reactivación y derechos independientes pasó en los dos entornos temporales del ensayo. La elegibilidad de asignación usa ese mismo scope. La reclasificación de un ticket existente comprueba su categoría y toda la cadena de ancestros.
 
-## Workflow (paquete entregado, pendiente de validación)
+## Workflow implementado
 | Desde | Transiciones ordinarias |
 |---|---|
 | OPEN | RECEIVED |
@@ -34,12 +34,12 @@ CloseTicket permite cerrar un ticket no cerrado; ReopenTicket solo CLOSED -> REC
 - Reclasificar dentro del mismo departamento conserva la prioridad. Transferir a otro destino válido desasigna, recalcula la prioridad y reinicia en `OPEN`. Se preservan la primera respuesta original, todo el historial, la visibilidad de cada contenido y la trazabilidad de los cambios de departamento, categoría, estado y prioridad.
 - Tras la transferencia, los gestores autorizados del nuevo destino pueden consultar mensajes internos, actividades y adjuntos anteriores. El equipo de origen pierde los permisos derivados de su antigua condición de soporte sobre ese ticket. Cada derecho independiente sigue teniendo su alcance habitual: un antiguo agente que ahora solo sea solicitante o lector autorizado ve exclusivamente contenido público. La misma regla rige para conteos, descargas y futuros canales privados.
 - Cierre exige resolución no vacía, actor y fecha de cierre; autoasignación si elegible, no marca primera respuesta por sí solo. Cerrado no se modifica excepto reapertura. Reapertura exige motivo, limpia campos de cierre, conserva asignación si sigue siendo elegible, preserva resolución histórica. Resolución y motivo visibles para lectores autorizados. No hay borrado de tickets.
-- `TicketWorkflow` recarga y bloquea fila, recarga actor y autoriza dentro de `DB::transaction(..., 3)`. Operaciones e historial atómicos. Verificar carreras reales en pruebas con conexiones independientes; test de objeto obsoleto no equivale a prueba concurrente. Para futuras mutaciones de membresías y departamentos revisar coordinación de locks.
+- `TicketWorkflow` recarga y bloquea fila, recarga actor y autoriza dentro de `DB::transaction(..., 3)`. Operaciones e historial atómicos. La prueba de doble reclamación observa con `pg_blocking_pids()` que el segundo escritor espera al primero y comprueba la denegación tras el commit. Para futuras mutaciones de membresías y departamentos revisar coordinación de locks.
 
 ## Actions
 CreateTicket, AddTicketMessage, ClaimTicket, AssignTicket, UnassignTicket, ChangeTicketStatus, ChangeTicketPriority, ChangeTicketCategory, TransferTicket, CloseTicket, ReopenTicket. Servicios: TicketWorkflow, TicketTransitions, TicketPriorityResolver. Consultar firmas execute() reales antes de conectar controllers.
 
-### Firmas del paquete entregado (contrastar con checkout)
+### Firmas implementadas
 
 ```php
 AddTicketMessage: public function execute(User $actor, Ticket $ticket, string $body, TicketMessageType $type = TicketMessageType::PUBLIC): TicketMessage

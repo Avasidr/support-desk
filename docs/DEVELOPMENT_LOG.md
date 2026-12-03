@@ -95,5 +95,34 @@ La autora y Auri aceptaron el informe definitivo. Desde `091398c` se preparó la
 
 Se mantienen tres lotes privados y cinco entornos de verificación detenidos con sus volúmenes. La restauración confirmó la necesidad de guardar por separado las ACL de las bases de mantenimiento. La entrega corresponde a [PR #6 de Security Hardening](https://github.com/Avasidr/support-desk/pull/6). Queda pendiente su integración. El siguiente bloque funcional será revisar el ZIP recuperado en `feature/ticket-workflow` después de integrar el PR.
 
+## 03-12-2026 · Ticket Workflow validado en la rama local
+
+Se partió de un árbol limpio en `8464206`. Tras actualizar las referencias remotas, `main` avanzó por fast-forward a `bd2e845`. Su árbol Git coincide con el de la rama del PR #6. Se creó `feature/ticket-workflow` sobre esa base y se retiró la rama local de hardening.
+
+Se revisaron los 15 archivos del ZIP externo y se conservaron las firmas de las once Actions, los tres servicios y los doce escenarios originales. La adaptación reutiliza la protección previa a los traits de `Tests\TestCase` y el scope departamental de ADR-17. La reclasificación de un ticket existente valida su categoría aunque el destino haya cerrado la admisión. La asignación comprueba la elegibilidad incluso si se vuelve a indicar la misma persona. La consulta de contenido aplica los permisos sobre la fila actual al ejecutarse, también para relaciones cargadas antes de una transferencia.
+
+| Comprobación | Resultado |
+|---|---|
+| Antes de las escrituras | La configuración efectiva de PHPUnit conectó a `support_desk_test` con rol y login `support_desk_test_user`. PostgreSQL rechazó por TCP las mismas credenciales válidas para `support_desk`. |
+| Casos específicos | Desde `backend`, `php artisan test --filter='TicketWorkflowTest\|TicketClaimConcurrencyTest'` pasó 20 pruebas y 192 aserciones. |
+| Carrera de dos reclamaciones | Dos procesos PHP invocaron la misma Action con conexiones independientes. `pg_blocking_pids()` identificó al primer escritor como bloqueador del segundo. Tras el commit, la Policy denegó la segunda reclamación. Quedaron un responsable y una sola actividad de asignación. |
+| Atomicidad | Un fallo inducido al actualizar el ticket después de insertar el mensaje y el historial revirtió ambas inserciones y conservó todos los campos originales del ticket. |
+| Suite completa | `php artisan test` pasó 59 pruebas y 500 aserciones en 13,47 s en el clúster de trabajo. Al terminar, las ocho tablas de dominio de testing contenían cero filas. |
+| Desarrollo | En dos lecturas con APP se cotejaron recuentos y huellas de las filas ordenadas por ID de las ocho tablas de dominio. Coincidieron 5 departamentos, 12 usuarios, 8 membresías, 18 categorías, 54 tickets, 99 mensajes, 189 actividades y 0 adjuntos. El catálogo confirmó los permisos efectivos de APP para las tablas y secuencias utilizadas. |
+
+Próximo paso: revisión conjunta con Auri del diff, la carrera y los filtros de contenido, seguida de la autorización de commits y PR. Para la API quedan por acordar las respuestas ante recursos invisibles y la serialización de la cronología. La futura administración de catálogos y membresías deberá coordinar sus escrituras con las del workflow. Los respaldos y entornos temporales del hardening siguen reservados para la revisión acordada.
+
+## 03-12-2026 · Revisión de entrega de Ticket Workflow
+
+La autora y Auri aceptaron el informe de 59 pruebas y 500 aserciones. La revisión del PR añadió tres regresiones. Una recorre los 36 pares de estados a través de la Action, otra compara los metadatos exactos que recibe un solicitante y la tercera cubre un estado que el esquema admite: un ticket `OPEN` que ya tiene responsable. Confirmar al mismo responsable elegible ahora lleva ese ticket a `RECEIVED` y registra una sola transición, sin duplicar la asignación.
+
+El ensayo de fallo de la doble reclamación detectó que el proceso principal podía esperar al auxiliar mientras todavía retenía la fila. La limpieza libera primero el bloqueo y espera al auxiliar antes de retirar sus fixtures. La sesión auxiliar también limita su espera de bloqueo. Se repitió la inyección de fallo después de observar la contención y antes del commit. Se verificaron la salida del proceso, el cierre de su conexión PostgreSQL y el recuento cero de las ocho tablas de dominio en testing.
+
+En un PostgreSQL 17.11 desechable se reprodujo ADR-21 con las once migraciones, las cuatro identidades y los scripts de aprovisionamiento y verificación del repositorio. Antes de escribir se contrastaron el identificador de la instancia, el puerto de loopback y las identidades de la conexión. OWNER preparó el catálogo y los usuarios ficticios. Una conexión nueva con rol y login `support_desk_app` ejecutó las once Actions y dejó un ticket reabierto, tres mensajes y dieciocho actividades. `04-verify.sql` verificó la matriz de tablas, columnas, secuencias y propiedad. Las Actions leen usuarios, membresías, departamentos y categorías, bloquean e insertan o actualizan tickets e insertan mensajes e historial. Los INSERT utilizan las tres secuencias de esas tablas. Los permisos existentes fueron suficientes.
+
+En la instancia de trabajo se verificó la denegación TCP de TEST a desarrollo. Pasaron 23 pruebas específicas con 338 aserciones y la suite completa de 62 pruebas con 646 aserciones en 10,36 s. Las huellas de las filas y los recuentos de las ocho tablas de dominio de desarrollo coincidieron antes y después, incluidos los 54 tickets y los 12 usuarios. Solo se utilizaron lecturas para comprobar desarrollo.
+
+El siguiente bloque funcional tras integrar este PR es la API REST de tickets. La coordinación de escrituras concurrentes de membresías, categorías y departamentos queda pendiente para la fase de administración.
+
 ## Plantilla para futuras sesiones
 Fecha / rama / commit o PR / cambios / tests ejecutados y resultados / riesgos o decisiones / siguiente paso. Distinguir hechos, diseño y trabajo pendiente; registrar cambios en ROADMAP y DECISIONS cuando corresponda.

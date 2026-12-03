@@ -7,11 +7,12 @@ Plataforma de soporte interno por departamentos y proyecto final del grado de De
 - Backend Laravel con PostgreSQL en Docker Compose. El dominio cuenta con categorías jerárquicas, tickets con ULID público, mensajes, historial y metadatos de adjuntos.
 - Autenticación SPA con Sanctum, sesiones, cookies y CSRF. El backend incluye login, consulta del usuario autenticado y logout.
 - Autorización mediante Policies y `TicketAccess`. La consulta distingue solicitante, lectores y soporte departamental, y filtra contenido interno y adjuntos según permisos.
-- Datos ficticios con 54 tickets en seis estados y 12 usuarios. PostgreSQL separa administración, migraciones, aplicación y testing. En el clúster local endurecido pasaron 39 pruebas y 308 aserciones.
+- Datos ficticios con 54 tickets en seis estados y 12 usuarios. PostgreSQL separa administración, migraciones, aplicación y testing.
+- Once Actions gestionan el ciclo de vida del ticket y su historial en transacciones. La suite local de esta rama pasó 62 pruebas con 646 aserciones.
 
 ## Próximas fases
 
-El siguiente bloque es la revisión del paquete recuperado de Ticket Workflow para integrar asignación, respuesta, cambio de estado, transferencia, cierre y reapertura. La autora y Auri revisaron el cierre de Security Hardening. La suite de 39 pruebas también pasó en una instalación limpia. Ticket Workflow comenzará tras integrar el PR #6.
+La autora y Auri revisaron Ticket Workflow. Las once Actions se validaron con el rol restringido de aplicación en una instalación desechable de PostgreSQL. El siguiente bloque funcional será la API REST, con contratos de acceso, validación, filtros, paginación y serialización del historial.
 
 El alcance incluye API REST de tickets, búsqueda y paginación, adjuntos privados, notificaciones persistentes, correo asíncrono, canales privados con Reverb y dashboard de métricas. La SPA prevista utiliza Vue 3, TypeScript, Vite, Tailwind, Pinia, TanStack Query y Vue Router. Vitest, Playwright, la dockerización completa, CI/CD con GitHub Actions y Dependabot forman parte del roadmap.
 

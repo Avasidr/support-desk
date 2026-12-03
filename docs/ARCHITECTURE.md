@@ -1,6 +1,6 @@
 # Arquitectura
 
-El monorepo contiene el backend modular Laravel y la configuración de PostgreSQL en `compose.yaml`. La rama de hardening incorpora los scripts de aprovisionamiento en `docker/postgres/` y un Compose alternativo. El `package.json` de `backend/` corresponde a los assets de Laravel. La SPA Vue y la automatización de CI están pendientes.
+El monorepo contiene el backend modular Laravel y la configuración de PostgreSQL en `compose.yaml`. El repositorio incluye los scripts de aprovisionamiento en `docker/postgres/` y un Compose alternativo. El `package.json` de `backend/` corresponde a los assets de Laravel. La SPA Vue y la automatización de CI están pendientes.
 
 | Área | Stack | Estado al traspaso |
 |---|---|---|
@@ -8,7 +8,7 @@ El monorepo contiene el backend modular Laravel y la configuración de PostgreSQ
 | Auth | Sanctum 4.5.0, sesiones, CSRF, CORS | Backend probado, navegador pendiente |
 | BD | PostgreSQL 17.11, Docker Compose | Clúster local endurecido, puerto en loopback y volumen original verificados |
 | Frontend | Vue 3, TypeScript, Vite, Tailwind, Pinia, TanStack Query, Vue Router | Planificado; verificar versiones reales al iniciar |
-| Pruebas | PHPUnit 12.5.35, Vitest y Playwright previstos | Cierre en la instancia real 39 pruebas / 308 aserciones. Ensayos previos 33 / 286 por entorno. Navegador y frontend pendientes |
+| Pruebas | PHPUnit 12.5.35, Vitest y Playwright previstos | Workflow local validado con 62 pruebas y 646 aserciones. Navegador y frontend pendientes |
 | Tiempo real | Laravel Reverb + cliente compatible (Echo previsto) | Pendiente |
 | Infra | Docker/Compose, GitHub Actions y Dependabot | BD en Docker; resto pendiente |
 
@@ -16,7 +16,9 @@ El monorepo contiene el backend modular Laravel y la configuración de PostgreSQ
 
 Hoy la API gestiona sesiones y las consultas de tickets se centralizan en `App\Services\Authorization\TicketAccess`. Los modelos ya usan enum casts, relaciones y ULID público para el binding de tickets.
 
-Para la futura API de tickets, el controller recibirá datos validados por un Form Request y delegará la operación en una Action. En un ticket existente, `TicketWorkflow` recargará la fila con bloqueo dentro de la transacción. Con la fila y el actor actuales, la Action comprobará la Policy y el estado antes de persistir el cambio y su historial. Esto evita que dos agentes reclamen un ticket basándose en la misma lectura anterior. En el alta, la Action derivará los campos privilegiados en el servidor. Los Resources definirán la respuesta JSON. Queda por concretar el contrato HTTP de errores 401/403/404/422 para recursos invisibles.
+Cada Action expone un caso de uso y delega en `TicketWorkflow`. Para modificar un ticket, el servicio abre la transacción, bloquea y recarga la fila con `lockForUpdate()`, recarga el actor y ejecuta la Policy. La escritura y su historial se confirman juntos. El alta deriva el solicitante y su departamento en el servidor. `TicketTransitions` comprueba la matriz de estados ordinarios y `TicketPriorityResolver` valida la cadena de categorías hasta la raíz.
+
+Los filtros de contenido de `TicketAccess` comprueban en SQL el destino y la asignación actuales al ejecutar la consulta. Así, una relación Eloquent cargada antes de una transferencia conserva su utilidad para identificar el ticket y sus permisos se vuelven a evaluar. La futura API delegará en las mismas Actions después de validar la entrada. Los Resources y el contrato HTTP de errores siguen pendientes.
 
 ## API existente
 - GET `/sanctum/csrf-cookie`
@@ -24,7 +26,7 @@ Para la futura API de tickets, el controller recibirá datos validados por un Fo
 - GET `/api/auth/me`
 - POST `/api/auth/logout`
 
-`AuthenticatedUserResource` devuelve `data` con id, name, email, role, department (id/name/code o null), support_memberships (department_id/department_name/role), last_login_at. Las membresías de la respuesta exigen membresía y departamento activos. En el bloque A, `TicketAccess` utiliza el mismo scope y las Policies delegan en él. La integración pasó en los dos clústeres temporales. La implementación de las futuras Actions sigue pendiente. La autenticación utiliza `EnsureActiveUser`, `RequireSpaSession`, `auth:sanctum`, `statefulApi()` y CORS. Logout debe funcionar incluso para cuentas desactivadas.
+`AuthenticatedUserResource` devuelve `data` con id, name, email, role, department (id/name/code o null), support_memberships (department_id/department_name/role), last_login_at. Las membresías de la respuesta exigen membresía y departamento activos. En el bloque A, `TicketAccess` utiliza el mismo scope y las Policies delegan en él. La integración pasó en los dos clústeres temporales. Las Actions reutilizan estas Policies al invocarse desde PHP. La autenticación utiliza `EnsureActiveUser`, `RequireSpaSession`, `auth:sanctum`, `statefulApi()` y CORS. Logout debe funcionar incluso para cuentas desactivadas.
 
 ## Entorno
 Laravel usa `127.0.0.1:8000`, la SPA prevista `127.0.0.1:5173` y PostgreSQL `127.0.0.1:5432`. Mantener el mismo host para las cookies. Docker Desktop se ejecuta sobre WSL2 y PHP/Composer/Node en Windows. Node 24.19.0 y npm 11.0.0 se observaron en septiembre. El contenedor `support-desk-postgres` monta `support-desk_postgres_data`. Desarrollo usa sesiones, caché y colas en base de datos. Testing usa sesiones y caché en memoria, cola síncrona y correo en memoria. Los archivos de ejemplo describen la configuración privada de cada consumidor.
