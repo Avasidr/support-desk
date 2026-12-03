@@ -3,7 +3,7 @@
 namespace App\Services\Tickets;
 
 use App\Enums\TicketStatus as Status;
-use Illuminate\Validation\ValidationException;
+use App\Exceptions\TicketStateConflict;
 
 final class TicketTransitions
 {
@@ -23,7 +23,7 @@ final class TicketTransitions
     public function ensure(Status $from, Status $to): void
     {
         if (! in_array($to, $this->allowed($from), true)) {
-            throw ValidationException::withMessages(['status' => 'Invalid ticket status transition.']);
+            throw TicketStateConflict::withMessages(['status' => 'Invalid ticket status transition.']);
         }
     }
 }

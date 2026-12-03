@@ -1,8 +1,13 @@
 <?php
 
 use App\Http\Controllers\Auth\SessionController;
+use App\Http\Controllers\Tickets\TicketController;
+use App\Http\Controllers\Tickets\TicketOptionsController;
+use App\Http\Controllers\Tickets\TicketTimelineController;
+use App\Http\Controllers\Tickets\TicketWorkflowController;
 use App\Http\Middleware\EnsureActiveUser;
 use App\Http\Middleware\RequireSpaSession;
+use App\Models\Ticket;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->group(function () {
@@ -15,3 +20,33 @@ Route::prefix('auth')->group(function () {
         Route::post('logout', [SessionController::class, 'logout']);
     });
 });
+
+Route::middleware(['auth:sanctum', RequireSpaSession::class, EnsureActiveUser::class])
+    ->prefix('tickets')->name('tickets.')->group(function () {
+        Route::get('/', [TicketController::class, 'index'])->can('viewAny', Ticket::class)->name('index');
+        Route::post('/', [TicketController::class, 'store'])->can('create', Ticket::class)->name('store');
+        Route::get('options/filters', [TicketOptionsController::class, 'filters'])->can('viewAny', Ticket::class)->name('options.filters');
+        Route::get('options/filters/{field}', [TicketOptionsController::class, 'filterValues'])->can('viewAny', Ticket::class)->name('options.filter-values');
+        Route::get('options/departments', [TicketOptionsController::class, 'departments'])->can('create', Ticket::class)->name('options.departments');
+        Route::get('options/categories', [TicketOptionsController::class, 'destinationCategories'])->can('create', Ticket::class)->name('options.categories');
+
+        Route::prefix('{ticket}')->whereUlid('ticket')->group(function () {
+            Route::get('/', [TicketController::class, 'show'])->name('show');
+            Route::get('messages', [TicketTimelineController::class, 'messages'])->name('messages.index');
+            Route::post('messages', [TicketTimelineController::class, 'store'])->can('comment', 'ticket')->name('messages.store');
+            Route::get('activities', [TicketTimelineController::class, 'activities'])->name('activities.index');
+            Route::post('claim', [TicketWorkflowController::class, 'claim'])->can('claim', 'ticket')->name('claim');
+            Route::patch('assignment', [TicketWorkflowController::class, 'assign'])->can('assign', 'ticket')->name('assign');
+            Route::delete('assignment', [TicketWorkflowController::class, 'unassign'])->can('assign', 'ticket')->name('unassign');
+            Route::patch('status', [TicketWorkflowController::class, 'status'])->can('changeStatus', 'ticket')->name('status');
+            Route::patch('priority', [TicketWorkflowController::class, 'priority'])->can('changePriority', 'ticket')->name('priority');
+            Route::patch('category', [TicketWorkflowController::class, 'category'])->can('reclassify', 'ticket')->name('category');
+            Route::post('transfer', [TicketWorkflowController::class, 'transfer'])->can('transfer', 'ticket')->name('transfer');
+            Route::post('close', [TicketWorkflowController::class, 'close'])->can('close', 'ticket')->name('close');
+            Route::post('reopen', [TicketWorkflowController::class, 'reopen'])->can('reopen', 'ticket')->name('reopen');
+            Route::get('options/transfer-departments', [TicketOptionsController::class, 'departments'])->can('transfer', 'ticket')->name('transfer.departments');
+            Route::get('options/transfer-categories', [TicketOptionsController::class, 'destinationCategories'])->can('transfer', 'ticket')->name('transfer.categories');
+            Route::get('options/categories', [TicketOptionsController::class, 'currentCategories'])->can('reclassify', 'ticket')->name('reclassify.categories');
+            Route::get('options/assignees', [TicketOptionsController::class, 'assignees'])->can('assign', 'ticket')->name('assignment.assignees');
+        });
+    });
