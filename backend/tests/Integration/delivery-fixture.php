@@ -32,6 +32,10 @@ if ($mode === 'deactivate-next' && $identity->role === 'support_desk_owner') {
     User::where('email', 'next@drill.invalid')->sole()->forceFill(['is_active' => false])->saveOrFail();
     exit;
 }
+if ($mode === 'dashboard-admin' && $identity->role === 'support_desk_owner') {
+    User::factory()->admin()->create(['email' => 'admin@drill.invalid', 'password' => getenv('DRILL_USER_PASSWORD')]);
+    exit;
+}
 if ($mode === 'fixtures' && $identity->role === 'support_desk_owner') {
     $source = Category::factory()->create();
     $target = Category::factory()->create();

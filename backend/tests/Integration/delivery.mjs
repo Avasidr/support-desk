@@ -7,6 +7,7 @@ import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
+import { verifyDashboard } from './dashboard.mjs';
 
 const token = () => randomBytes(24).toString('hex');
 const name = 'desk-drill-' + randomBytes(8).toString('hex');
@@ -87,12 +88,13 @@ async function subscribe(http, wsUrl) {
     return { socket_id, channel_name, events: () => messages.filter(x => x.event === 'desk.refresh') };
 }
 
-try {
+async function runDrill() {
+    const dashboard = process.argv[2] === '--dashboard';
     const pg = container('-pg', ['--tmpfs', '/var/lib/postgresql/data', '-p', '127.0.0.1::5432',
         '--mount', 'type=bind,src=' + resolve('../docker/postgres') + ',dst=/provision,readonly',
         '-e', 'POSTGRES_DB=postgres', '-e', 'POSTGRES_USER=support_desk_admin', '-e', 'POSTGRES_PASSWORD', 'postgres:17'],
         { ...process.env, POSTGRES_PASSWORD: admin });
-    const smtp = container('-mail', ['-p', '127.0.0.1::1025', '-p', '127.0.0.1::8025', 'axllent/mailpit:v1.34.1']);
+    const smtp = dashboard ? null : container('-mail', ['-p', '127.0.0.1::1025', '-p', '127.0.0.1::8025', 'axllent/mailpit:v1.34.1']);
     await until(() => spawnSync('docker', ['exec', pg, 'pg_isready', '-h', '127.0.0.1', '-U', 'support_desk_admin'], { windowsHide: true }).status === 0, 'PostgreSQL');
     const sql = (db, args, input) => run('docker', ['exec', '-i', pg, 'psql', '-X', '-v', 'ON_ERROR_STOP=1', '-U', 'support_desk_admin', '-d', db, ...args], process.env, input);
     for (const file of ['01-roles.sql', '02-databases.sql']) sql('postgres', ['-f', '/provision/' + file]);
@@ -100,7 +102,8 @@ try {
         "ALTER ROLE support_desk_owner PASSWORD '" + owner + "';\nALTER ROLE support_desk_app PASSWORD '" + app + "';");
     const dbPort = port(pg, 5432), webPort = await freePort(), wsPort = await freePort();
     assert.notEqual(dbPort, 5432);
-    const base = 'http://127.0.0.1:' + webPort, ui = 'http://127.0.0.1:' + port(smtp, 8025);
+    const base = 'http://127.0.0.1:' + webPort;
+    const ui = smtp ? 'http://127.0.0.1:' + port(smtp, 8025) : null;
     const env = { ...process.env, APP_ENV: 'local', APP_DEBUG: 'false', APP_KEY: 'base64:' + randomBytes(32).toString('base64'),
         APP_URL: base, DB_URL: '', DB_CONNECTION: 'pgsql', DB_HOST: '127.0.0.1', DB_PORT: String(dbPort),
         DB_DATABASE: 'support_desk', DB_USERNAME: 'support_desk_app', DB_PASSWORD: app, DESK_DRILL: name,
@@ -108,7 +111,8 @@ try {
         SANCTUM_STATEFUL_DOMAINS: '127.0.0.1:5173', FRONTEND_URL: origin,
         REVERB_APP_ID: name, REVERB_APP_KEY: token(), REVERB_APP_SECRET: token(), REVERB_HOST: '127.0.0.1',
         REVERB_SERVER_HOST: '127.0.0.1', REVERB_SCHEME: 'http', REVERB_PORT: String(wsPort), REVERB_SERVER_PORT: String(wsPort),
-        BROADCAST_CONNECTION: 'reverb', TICKET_MAIL_ENABLED: 'true', TICKET_MAILPIT_PORT: String(port(smtp, 1025)),
+        BROADCAST_CONNECTION: dashboard ? 'null' : 'reverb', TICKET_MAIL_ENABLED: dashboard ? 'false' : 'true',
+        TICKET_MAILPIT_PORT: smtp ? String(port(smtp, 1025)) : '1025',
         MAIL_FROM_ADDRESS: 'desk@drill.invalid', MAIL_FROM_NAME: 'Support Desk', QUEUE_FAILED_DRIVER: 'database-uuids',
         ATTACHMENTS_ROOT: storage.path, LOG_CHANNEL: 'stderr', DRILL_USER_PASSWORD: password };
     const ownerEnv = { ...env, DB_USERNAME: 'support_desk_owner', DB_PASSWORD: owner };
@@ -122,16 +126,20 @@ try {
     run('php', ['artisan', 'migrate', '--force'], ownerEnv);
     sql('support_desk', ['-f', '/provision/04-verify.sql']);
     const { source, target } = JSON.parse(fixture('fixtures', ownerEnv));
-    const queue = (overrides = {}) => run('php', ['artisan', 'queue:work', 'ticket-delivery', '--stop-when-empty', '--sleep=0'], { ...env, ...overrides });
-    const counts = () => JSON.parse(fixture('counters'));
-    const mailCount = async () => (await (await fetch(ui + '/api/v1/messages')).json()).total;
-    // Direct SAPI with the project settings keeps both servers owned by this harness.
-    const reverb = service(['artisan', 'reverb:start'], env);
+    const reverb = dashboard ? null : service(['artisan', 'reverb:start'], env);
     const ini = readFileSync('../docker/php/attachments.ini', 'utf8').split(/\r?\n/).map(line => line.trim())
         .filter(line => line && !line.startsWith(';')).flatMap(line => ['-d', line.replace(/\s*=\s*/, '=')]);
     service([...ini, '-S', '127.0.0.1:' + webPort,
         resolve('vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php')], env, resolve('public'));
     await until(async () => fetch(base + '/up').then(r => r.ok).catch(() => false), 'HTTP server');
+    if (dashboard) {
+        fixture('dashboard-admin', ownerEnv);
+        await verifyDashboard(() => client(base), source, target, password);
+        return;
+    }
+    const queue = (overrides = {}) => run('php', ['artisan', 'queue:work', 'ticket-delivery', '--stop-when-empty', '--sleep=0'], { ...env, ...overrides });
+    const counts = () => JSON.parse(fixture('counters'));
+    const mailCount = async () => (await (await fetch(ui + '/api/v1/messages')).json()).total;
     const people = {};
     for (const who of ['requester', 'lead', 'next', 'reader']) {
         const http = client(base);
@@ -251,6 +259,10 @@ try {
     assert.deepEqual(JSON.parse(actorTab.events().at(-1).data), { scope: 'inbox' });
     console.log('Shared-session tabs, actor refresh, separate logins, scoped logout, expiry and inbox signals verified.');
     console.log('Transfer, internal silence, logout and deactivation on open sockets, and empty queues verified.');
+}
+
+try {
+    await runDrill();
 } finally {
     for (const socket of sockets) socket.close();
     for (const child of children.reverse()) child.kill();
