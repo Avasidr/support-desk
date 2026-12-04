@@ -8,7 +8,7 @@ Support Desk es una plataforma de soporte interno departamental, independiente, 
 - Crear, consultar, buscar, filtrar y paginar tickets; visibilidad privada/departamental/organizacional; categorías jerárquicas y prioridad automática.
 - Cola de soporte y asignaciones, respuestas públicas/notas internas, historial, estados, transferencias, cierre con resolución y reapertura con motivo.
 - Adjuntos privados con acceso autorizado; notificaciones persistentes, correo asíncrono y tiempo real mediante Reverb/canales privados.
-- Dashboard y estadísticas con filtros autorizados; tiempos de atención/resolución, estados, prioridades y evolución temporal (definiciones exactas pendientes); interfaz Vue responsive con navegación, formulario de alta, listado/cola, detalle con timeline y acciones según permisos.
+- Dashboard y estadísticas con filtros autorizados; tiempos de atención/resolución, estados, prioridades y evolución temporal (fórmulas y poblaciones documentadas en las reglas de dominio); interfaz Vue responsive con navegación, formulario de alta, listado/cola, detalle con timeline y acciones según permisos.
 - Gestión de usuarios, departamentos, categorías y membresías: el modelo lo permite; alcance de pantallas/endpoints administrativos y operaciones de ciclo de vida aún por cerrar. No añadir multi-tenancy SaaS sin acuerdo; el esquema actual representa una organización.
 - Testing unitario/integración/E2E, seguridad, Docker reproducible, CI/CD, Dependabot, README de instalación, memoria y defensa.
 
@@ -19,3 +19,5 @@ El backend integrado en `150bca1` contiene el esquema PostgreSQL, los modelos y 
 El roadmap conserva la API, los adjuntos, las notificaciones, Reverb, las métricas, la SPA y la entrega académica con presupuesto obligatorio de 0 €. El [roadmap](ROADMAP.md) recoge las fases y el [diario](DEVELOPMENT_LOG.md) identifica la evidencia disponible para cada hito.
 
 El PR #9 integró los adjuntos privados en `7119ddf`. La rama local `feature/ticket-notifications` incorpora la bandeja personal, correo asíncrono y refresco privado por sesión. La autora y Auri acordaron mantener el contrato de lectura de los campos actuales y proteger independientemente el historial interno. La autora y Auri aprobaron la arquitectura y los transportes están activos en desarrollo. [Reglas de dominio](DOMAIN_RULES.md#destinatarios-y-visibilidad-de-las-notificaciones) · [Diario](DEVELOPMENT_LOG.md)
+
+El PR #10 quedó integrado por squash en `4ec85d6`, con árbol idéntico a `e007ea2`. La rama `feature/dashboard-metrics` añade el resumen y el histórico por cartera personal, departamental y global. La implementación conserva las 13 migraciones y el presupuesto obligatorio de 0 €. La próxima fase es administración de usuarios, departamentos, membresías y categorías, incluida la coordinación de sus escrituras con Ticket Workflow. [Contrato para Vue](API.md#dashboard-y-estadísticas)

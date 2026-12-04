@@ -26,7 +26,7 @@ Antes de activar adjuntos en una instalación, aplicar las dos migraciones poste
 
 El correo local se captura con Mailpit y los canales personales se autorizan con la sesión Sanctum. La guía incluye el arranque y parada de Mailpit, Reverb y el worker, la recuperación de fallos y el ensayo aislado. [Operación local](docs/ARCHITECTURE.md#operación-local)
 
-Los siguientes bloques funcionales son dashboard, estadísticas, métricas y administración. La SPA prevista utiliza Vue 3, TypeScript, Vite, Tailwind, Pinia, TanStack Query, Vue Router y Echo. Vitest, Playwright, la dockerización completa y CI/CD siguen en el roadmap.
+El backend del dashboard ofrece estadísticas personales, departamentales y globales de estado actual e historial de ciclos. El siguiente bloque funcional es administración. [Endpoints y métricas](docs/API.md#dashboard-y-estadísticas) La SPA prevista utiliza Vue 3, TypeScript, Vite, Tailwind, Pinia, TanStack Query, Vue Router y Echo. Vitest, Playwright, la dockerización completa y CI/CD siguen en el roadmap.
 
 ## Configuración de PostgreSQL
 

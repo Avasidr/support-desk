@@ -8,7 +8,7 @@ El monorepo contiene el backend modular Laravel y la configuración de PostgreSQ
 | Auth | Sanctum 4.5.0, sesiones, CSRF, CORS | Backend probado, navegador pendiente |
 | BD | PostgreSQL 17.11, Docker Compose | Clúster local endurecido, puerto en loopback y volumen original verificados |
 | Frontend | Vue 3, TypeScript, Vite, Tailwind, Pinia, TanStack Query, Vue Router | Planificado; verificar versiones reales al iniciar |
-| Pruebas | PHPUnit 12.5.35, Vitest y Playwright previstos | Suite de cierre de 142 pruebas y 1223 aserciones. HTTP y WebSocket probados con procesos independientes. Navegador y frontend pendientes |
+| Pruebas | PHPUnit 12.5.35, Vitest y Playwright previstos | Suite del dashboard de 148 pruebas y 1312 aserciones. HTTP y WebSocket probados con procesos independientes. Navegador y frontend pendientes |
 | Tiempo real | Laravel Reverb 1.14.0, Echo previsto | Backend verificado con sesiones Sanctum y WebSockets reales. La integración Vue está pendiente |
 | Infra | Docker/Compose, GitHub Actions y Dependabot | PostgreSQL en Docker y perfil local de Mailpit. CI y despliegue pendientes |
 
@@ -86,3 +86,9 @@ Desde la raíz, en Windows PowerShell, ejecutar `powershell.exe -NoProfile -Exec
 5. Consultar `php artisan queue:failed`, identificar el canal y la causa del fallo, corregir el transporte y ejecutar `php artisan queue:retry <uuid>` para ese trabajo. Verificar el contador de pendientes de la cola y la recepción en Mailpit o la nueva lectura por API. Evitar vaciar la cola durante la recuperación. Si un canal estaba deshabilitado al escribir, su activación afecta a las operaciones futuras.
 
 Para repetir el ensayo independiente, ejecutar `node tests/Integration/delivery.mjs` desde `backend` con Node 24.19 o compatible, PHP, dependencias Composer y Docker disponibles. Crea PostgreSQL y Mailpit efímeros en puertos aleatorios de loopback, aprovisiona ADR-21, genera credenciales temporales y arranca HTTP, Reverb y workers. Detiene exclusivamente los contenedores y procesos de ese ensayo. El correo de prueba usa direcciones del dominio reservado .invalid. En una futura dockerización del worker, adaptar el transporte local a la red privada de Mailpit y mantener su interfaz en loopback. El contrato de Echo y la estrategia de invalidación están en [API.md](API.md).
+
+## Consultas de dashboard
+
+Las dos rutas de lectura usan los middleware de sesión existentes, la capacidad `TicketPolicy::viewDashboard`, validación de filtros en `DashboardRequest` y respuestas Resource. `DashboardMetrics` construye la cartera con los scopes Eloquent de `TicketAccess` y conserva sus bindings al incorporarla como CTE. Cada respuesta ejecuta una sentencia de agregación PostgreSQL. Los recuentos, las listas de grupos y sus muestras comparten la instantánea de esa sentencia. PHP recibe agregados y días; el coste de las consultas SQL no depende de consultas adicionales por ticket.
+
+El histórico usa `lag` para emparejar el ciclo antes de seleccionar el intervalo y `GROUPING SETS` para calcular días y totales, incluido el número distinto de tickets reabiertos. Solo consume los tres tipos públicos del ciclo y la fecha de alta del ticket. El backend usa los permisos de lectura de APP ya concedidos. El coste para carteras extensas y consultas sin límites temporales queda pendiente de medición sobre un volumen representativo. [Contrato del dashboard](API.md#dashboard-y-estadísticas)
