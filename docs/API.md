@@ -2,7 +2,7 @@
 
 ## Sesión SPA
 
-La API usa Laravel Sanctum con la sesión web. En local, el backend escucha en `http://127.0.0.1:8000` y la SPA usa `http://127.0.0.1:5173`. Usar el mismo host, incluir credenciales en las peticiones y enviar `Accept: application/json`. Las peticiones con cuerpo envían `Content-Type: application/json` y un objeto JSON.
+La API usa Laravel Sanctum con la sesión web. En local, el backend escucha en `http://127.0.0.1:8000` y la SPA usa `http://127.0.0.1:5173`. Usar el mismo host, incluir credenciales en las peticiones y enviar `Accept: application/json`. La subida de adjuntos usa multipart. Las demás peticiones con cuerpo envían `Content-Type: application/json` y un objeto JSON.
 
 1. Solicitar `GET /sanctum/csrf-cookie` con credenciales.
 2. Enviar `POST /api/auth/login` con `email` y `password`. En las escrituras, enviar el valor descodificado de la cookie `XSRF-TOKEN` en `X-XSRF-TOKEN` y dejar que el navegador envíe la cookie de sesión.
@@ -22,6 +22,9 @@ En las tablas, las rutas son relativas a `/api/tickets`. Salvo los campos señal
 | GET | `/{ticket}/messages` | Página | 200, mensajes visibles del más antiguo al más reciente |
 | POST | `/{ticket}/messages` | `body` (1–10000), `type` opcional | 201, mensaje creado. `PUBLIC` por defecto para solicitante o gestor. `INTERNAL` exige gestión |
 | GET | `/{ticket}/activities` | Página | 200, historial visible del más antiguo al más reciente |
+| GET | `/{ticket}/attachments` | Página | 200, metadatos visibles ordenados por alta (id interno ascendente) |
+| POST | `/{ticket}/attachments` | Multipart con `file`, `message_id` y `visibility` opcionales | 201, metadatos del adjunto. Requiere permiso de escritura y ticket abierto |
+| GET | `/{ticket}/attachments/{attachment}/download` | UUID del adjunto | 200, descarga autorizada en la sesión actual |
 | POST | `/{ticket}/claim` | Vacío | 204, gestor elegible reclama el ticket libre |
 | PATCH | `/{ticket}/assignment` | `assigned_to_id` | 204, supervisor asigna a un miembro elegible |
 | DELETE | `/{ticket}/assignment` | Vacío | 204, supervisor retira la asignación |
@@ -76,8 +79,8 @@ Las colecciones paginadas devuelven `data`, `links` (`first`, `last`, `prev`, `n
 | Recurso | Campos JSON |
 |---|---|
 | Resumen | `public_id`, `subject`, `status`, `priority`, `visibility`, `requester`, `requester_department`, `destination_department`, `category`, `assignee`, `created_at`, `last_activity_at` |
-| Detalle | Todos los del resumen, más `description`, `first_response_at`, `resolution`, `closed_at`, `closed_by`, `actions`, `available_statuses` |
-| Mensaje | `id`, `author`, `type`, `body`, `created_at` |
+| Detalle | Todos los del resumen, más `description`, `first_response_at`, `resolution`, `closed_at`, `closed_by`, `visible_attachments_count`, `actions`, `available_statuses` |
+| Mensaje | `id`, `author`, `type`, `body`, `created_at`, `visible_attachments_count` |
 | Actividad | `id`, `actor`, `type`, `visibility`, `metadata`, `created_at` |
 
 Las relaciones de persona, categoría y departamento se representan con `id` y `name`. `assignee`, `first_response_at`, `closed_at`, `closed_by` y `resolution` pueden valer `null`. El actor de una actividad puede ser nulo. La última actividad de un lector refleja el alta y los mensajes o actividades públicos. Un gestor ve la última actividad de gestión. El listado se ordena con la fecha que puede ver cada actor.
@@ -113,12 +116,56 @@ Respuesta 201 de ejemplo.
     "author": {"id": 4, "name": "Alex Demo"},
     "type": "PUBLIC",
     "body": "He enviado una página de prueba.",
-    "created_at": "2026-12-03T10:15:00.000000Z"
+    "created_at": "2026-12-03T10:15:00.000000Z",
+    "visible_attachments_count": 0
   }
 }
 ```
 
 `GET /api/tickets?manageable=1&status=RECEIVED&sort=priority&direction=desc&per_page=10` recupera hasta diez tickets gestionables, empezando por los más urgentes.
+
+## Adjuntos privados
+
+El detalle incluye `actions.attach`, `actions.attach_internal` y el número de adjuntos visibles. La conversación incluye el recuento visible por mensaje. La página de adjuntos usa `data`, `links` y `meta` con los mismos parámetros `page` y `per_page` que la conversación. Vue puede agrupar los elementos de la página por `message_id`. Un valor nulo indica un archivo directo del ticket.
+
+Enviar un solo archivo en el campo `file`. Se admiten JPG/JPEG, PNG, WEBP, GIF, PDF, DOCX, XLSX, PPTX, TXT, LOG y CSV. El archivo debe tener entre 1 y 10 485 760 bytes, el cuerpo completo admite 11 MiB y cada usuario dispone de 10 intentos por minuto entre todos los tickets. El nombre tiene hasta 240 bytes UTF-8, empieza por una letra o cifra y admite letras, marcas diacríticas, cifras, espacios, guion, guion bajo y paréntesis. Solo se admite el punto que precede a la extensión. Se excluyen nombres reservados de Windows. TXT, LOG y CSV requieren texto UTF-8 sin controles binarios ni las marcas de contenido activo que comprueba el servidor. Un CSV puede detectarse como texto plano.
+
+Ejemplo ficticio con `fetch`, tras iniciar sesión y obtener la cookie CSRF. El navegador genera el límite multipart. Omitir `message_id` para un archivo directo. `visibility` admite `PUBLIC` (por defecto) o `SUPPORT`. Un mensaje interno fuerza `SUPPORT`.
+
+```js
+const ticketUrl = 'http://127.0.0.1:8000/api/tickets/01J10000000000000000000001'
+const form = new FormData()
+form.append('file', new File(['Equipo disponible'], 'diagnostico.txt'))
+form.append('message_id', '31')
+const response = await fetch(ticketUrl + '/attachments', {
+  method: 'POST', credentials: 'include', body: form,
+  headers: { Accept: 'application/json', 'X-XSRF-TOKEN': csrfToken }
+})
+```
+
+Ejemplo de respuesta 201.
+
+```json
+{"data":{"id":"234aa5ee-b5c5-4db4-b54e-df7c2d9131a8","message_id":31,"visibility":"PUBLIC","original_name":"diagnostico.txt","mime_type":"text/plain","size_bytes":17,"created_at":"2026-12-03T10:16:00.000000Z"}}
+```
+
+Para descargar desde la SPA, realizar el GET con credenciales y con el origen de la SPA. Comprobar el resultado antes de crear el objeto descargable. El frontend puede usar `original_name` como nombre sugerido y revocar la URL del blob al terminar.
+
+```js
+const download = await fetch(ticketUrl + '/attachments/' + attachment.id + '/download', {
+  credentials: 'include', headers: { Accept: 'application/octet-stream, application/json' }
+})
+if (download.ok) {
+  const blob = await download.blob()
+  // Save with attachment.original_name.
+}
+```
+
+La descarga envía `Content-Disposition: attachment`, `application/octet-stream`, `nosniff` y caché privada sin almacenamiento. Un archivo invisible, ausente, de tamaño incoherente o de otro ticket devuelve 404. Un mensaje de otro ticket o invisible también devuelve 404 durante la asociación.
+
+Crear primero el ticket o mensaje mediante JSON y conservar su respuesta. Si una subida falla, el recurso creado sigue disponible. Mostrar qué archivo falló y reintentar únicamente ese archivo tras corregirlo o renovar la sesión. Ante una respuesta perdida, refrescar primero la lista paginada y confirmar con el usuario antes de repetir una subida dudosa. Dos envíos aceptados crean dos evidencias, incluso con el mismo nombre. Tras un éxito, refrescar detalle, conversación, historial y listado.
+
+Mantener en Vue un estado por archivo: pendiente, enviando, confirmado, fallido o pendiente de comprobar. Medir el progreso de envío con el evento de subida de `XMLHttpRequest` si se necesita un porcentaje. El 100 % de bytes enviados aún puede preceder a un 422 o a un fallo de persistencia. Mostrar éxito al recibir 201 y conservar el identificador del ticket o mensaje para el reintento individual. Ante 413 mostrar el límite incluso si un proxy responde sin JSON. Para un 429 respetar `Retry-After`.
 
 ## Errores HTTP
 
@@ -130,10 +177,12 @@ Respuesta 201 de ejemplo.
 | 404 | ULID inválido, inexistente o fuera del alcance. Con una sesión válida, el binding de un ticket oculto o inexistente devuelve el mismo mensaje antes de validar los parámetros de la operación. También se usa para destinos fuera del catálogo solicitado y nombres de filtro de referencia desconocidos |
 | 405 | Método sin ruta, por ejemplo `PATCH /api/tickets/{ticket}` |
 | 409 | Operación incompatible con el estado actual, como modificar un ticket cerrado, reabrir uno abierto o pedir una transición ordinaria imposible |
+| 413 | El cuerpo multipart excede el límite de petición |
 | 419 | Sesión SPA o comprobación de CSRF fallida. Restablecer la sesión y actualizar el token antes de otra escritura |
 | 422 | Campos inválidos, parámetros ajenos, categoría o asignación inelegibles, o falta el texto exigido. Un ADMIN sin membresía elegible que intenta reclamarse un ticket recibe el error de elegibilidad del workflow |
 | 429 | Límite de peticiones alcanzado donde está configurado. El login mantiene sus límites de ruta y de intentos |
 | 5xx | Fallo del servidor. La respuesta de tickets contiene un mensaje genérico |
+| 503 en subida | El SAPI debe aplicar `max_file_uploads=1`. El operador debe revisar el perfil PHP del proyecto antes del reintento |
 
 Los errores llevan `message`. Los 409 y 422 añaden `errors` con listas por campo. Por ejemplo, un cambio a `WAITING_REQUESTER` sin mensaje devuelve 422.
 

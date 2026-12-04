@@ -163,3 +163,48 @@ El rendimiento de la búsqueda por subcadena y la ordenación por actividad visi
 
 ## Plantilla para futuras sesiones
 Fecha / rama / commit o PR / cambios / tests ejecutados y resultados / riesgos o decisiones / siguiente paso. Distinguir hechos, diseño y trabajo pendiente; registrar cambios en ROADMAP y DECISIONS cuando corresponda.
+
+## 04-12-2026 · Adjuntos privados
+
+El PR #8 quedó integrado por squash en `ce49768`. GitHub identificó `47cabe1` como cabeza del PR y los árboles Git de ambos commits coincidieron en `3a6e2c7`. Se actualizó main por avance rápido, se retiró la referencia remota obsoleta y se creó `feature/ticket-attachments`. La rama local de la API se retiró tras comprobar la igualdad. La suite base volvió a pasar con 77 pruebas y 931 aserciones.
+
+| Verificación | Resultado |
+|---|---|
+| Aislamiento | Conexión TCP válida de TEST a `support_desk_test` y rechazo explícito a `support_desk`. PHPUnit verificó rol y login `support_desk_test_user` antes de los traits. El directorio privado de tests se resolvió bajo `storage/framework/testing`. |
+| Formatos, autorización y consistencia | 32 pruebas nuevas, 148 aserciones. Incluyen límite exacto y exceso, fallos de disco, metadatos e historial, transacción exterior revertida, pérdida de acceso durante la escritura, FK compuesta, transferencia, lecturas invisibles y reconciliación de solo lectura. |
+| Suite completa | 109 pruebas, 1079 aserciones, en un solo proceso. Pint pasó sobre todos los PHP nuevos. |
+| PostgreSQL de desarrollo | APP dispone de las lecturas e inserciones y del uso de secuencias necesarios. Se confirmó ausencia de DELETE sobre adjuntos. Los permisos se conservaron. La huella combinada de filas de las ocho tablas de dominio fue idéntica antes y después. Se conservaron 54 tickets, 12 usuarios, 99 mensajes, 189 actividades y 0 adjuntos. El inventario de `storage/app` siguió conteniendo únicamente sus tres archivos de control de Git. |
+| HTTP real | En una instalación PostgreSQL efímera se aplicaron las once migraciones iniciales con OWNER, el manifiesto base, las dos nuevas migraciones y la verificación de privilegios. El rol y login APP recorrieron las 23 rutas previas y las tres de adjuntos con sesión en BD y CSRF. Una carga de exactamente 10 MiB devolvió 201 y su descarga coincidió en SHA-256. Se verificaron Content-Disposition y nosniff, un DOCX válido y su rechazo como XLSX, un archivo de nota interna y los códigos 403, 404, 413, 419 y 422. Se cerraron servidor y contenedor. |
+
+**Revisión crítica.** La primera suite completa detectó que el contrato previo excluía un contador genérico. El campo final `visible_attachments_count` explicita el alcance y conserva la regresión existente. La protección de la descarga incluye los archivos con tamaño incoherente. El UUID de la API evita publicar la secuencia SQL. Para Office se acotó también la lectura XML y se separó la detección del MIME enviado por el cliente. Se corrigió el selector PowerShell de las once migraciones originales de instalación y se comprobó su recuento. El [contrato](API.md#adjuntos-privados) y el [diseño](ARCHITECTURE.md#almacenamiento-privado-y-recuperación) recogen recuperación, restricciones de formato, configuración de PHP y persistencia.
+
+**Archivos creados** (rutas relativas a backend salvo indicación).
+
+- Dominio y almacenamiento: `app/Actions/Tickets/UploadTicketAttachment.php`, `app/Services/Attachments/AttachmentFormat.php`, `app/Services/Attachments/OfficePackage.php`, `app/Console/Commands/ReconcileAttachments.php`.
+- HTTP: `app/Http/Controllers/Tickets/TicketAttachmentController.php`, `app/Http/Requests/Tickets/UploadAttachmentRequest.php`, `app/Http/Resources/TicketAttachmentResource.php`.
+- PostgreSQL: `database/migrations/2026_12_03_000000_allow_attachment_activity.php`, `database/migrations/2026_12_03_000001_add_public_id_to_ticket_attachments.php`.
+- Verificación e instalación: `tests/Feature/TicketAttachmentTest.php`, `tests/Unit/AttachmentFormatTest.php`, y `docker/php/attachments.ini` desde la raíz del repositorio.
+
+**Archivos modificados.**
+
+- Backend: `app/Enums/TicketActivityType.php`, `app/Services/Tickets/TicketWorkflow.php`, `app/Http/Controllers/Tickets/TicketTimelineController.php`, `app/Http/Resources/TicketActivityResource.php`, `TicketDetailResource.php` y `TicketMessageResource.php` en ese mismo directorio, `app/Providers/AppServiceProvider.php`, `config/filesystems.php`, `routes/api.php` y `tests/TestCase.php`.
+- Documentación: `AGENTS.md`, `README.md`, `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/DECISIONS.md`, `docs/DEVELOPMENT_LOG.md`, `docs/DOMAIN_RULES.md`, `docs/PROJECT_CONTEXT.md`, `docs/ROADMAP.md` y `docs/SECURITY_HARDENING.md`.
+
+**Reanudación.** Revisar la entrega con la autora y Auri. Las dos migraciones están verificadas en testing y en la instalación desechable. Para activar adjuntos en desarrollo queda pendiente aplicarlas con OWNER y configurar los límites del SAPI que servirá la API. Acordar la persistencia y el respaldo conjunto del volumen y PostgreSQL antes de desplegar. Los siguientes bloques funcionales son notificaciones persistentes, correo asíncrono y eventos en tiempo real mediante canales privados.
+
+## 04-12-2026 · Activación y cierre de adjuntos
+
+La autora y Auri aceptaron el diseño. La revisión de los archivos versionables incluyó los filtros SQL, las Policies y el momento de reautorización tras escribir en disco, el vínculo compuesto con el mensaje, las actividades, los contadores visibles, la paginación, los límites MIME/Office y la compensación de errores. Se corrigieron dos comportamientos observados en el cierre.
+
+- PHP puede normalizar dos partes de archivo con el mismo nombre antes de que intervenga Laravel. El SAPI limita a una parte de archivo y el punto de entrada captura el rechazo temprano. En HTTP real, dos nombres iguales y dos distintos devolvieron 422, con cero metadatos persistidos en ambos casos. El perfil oculta los avisos de arranque en la respuesta.
+- El adaptador local podía crear la raíz al abrir el disco para reconciliar. Ahora se crea bajo demanda. Una regresión comprueba que una consulta sobre una instalación vacía conserva la ausencia del directorio. Otra ejecuta el diagnóstico entre la copia y el registro SQL: observa la referencia pendiente, conserva el archivo y la siguiente comprobación pasa después del alta.
+
+**Migración de desarrollo.** Se identificaron el clúster original, el contenedor saludable en loopback y su volumen `support-desk_postgres_data`. El writer OWNER llegó por TCP a `support_desk`. La revisión de las once migraciones registradas, el SQL de ensayo y los SHA-256 de los dos archivos confirmaron el alcance. El lote privado `20261204-attachments-9ead4cb7` incluye el dump custom de desarrollo, un ZIP del almacenamiento vacío y su manifiesto SHA-256. Se restauró el dump en otro clúster efímero y coincidieron las 17 tablas y las 11 secuencias. El primer intento de restauración encontró el socket transitorio de inicialización. La verificación definitiva esperó el listener TCP del proceso final y utilizó el mismo lote.
+
+Tras reconfirmar la huella y la ausencia de clientes de BD, OWNER aplicó las dos migraciones en una transacción. Quedaron en el lote 2, con 13 migraciones registradas. PostgreSQL confirmó el CHECK ampliado de actividades, UUID con valor por defecto, obligatoriedad y unicidad. El verificador de privilegios de ADR-21 pasó antes y después. APP conservó SELECT/INSERT en adjuntos, uso de la secuencia y denegación de DELETE. Coincidieron las huellas de las ocho tablas de dominio. El inventario final fue 54 tickets, 12 usuarios, 5 departamentos, 8 membresías, 18 categorías, 99 mensajes, 189 actividades y 0 adjuntos.
+
+**Verificación definitiva.** El nuevo lanzador sirvió PHP en loopback con 10 MiB por archivo, 11 MiB por petición, máximo un archivo y 128 MiB de memoria. Una sonda HTTP transitoria comprobó el temporal de subida de Windows, la escritura en la raíz privada y el estado 200 del backend. La raíz de adjuntos tiene ACL restringida, quedó vacía y la reconciliación real devolvió cero hallazgos. El php.ini global permaneció intacto.
+
+La suite específica pasó **35 pruebas / 161 aserciones** y la completa **112 / 1092** después de confirmar el writer TEST y el rechazo TCP de TEST a desarrollo. En PostgreSQL desechable APP recorrió las 26 rutas con sesión/CSRF, comprobó la descarga de 10 MiB con SHA-256 idéntico, la distinción DOCX/XLSX, el mismo 404 para archivo interno o ausente y los rechazos 403, 413, 419 y 422. La configuración de Composer y la sintaxis del lanzador fueron verificadas.
+
+**Próximo paso.** Revisar el PR de `feature/ticket-attachments` antes de integrar. Continúan pendientes las notificaciones persistentes, el correo asíncrono y los eventos en canales privados con Laravel Reverb. El cliente Vue podrá representar el progreso y reintentar cada archivo según el contrato. La reconciliación compara tamaños y referencias. El checksum por adjunto, el análisis de malware y la operación de respaldo coordinado del futuro despliegue quedan documentados en arquitectura.

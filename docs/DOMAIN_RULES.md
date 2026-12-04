@@ -40,7 +40,11 @@ CloseTicket permite cerrar un ticket no cerrado; ReopenTicket solo CLOSED -> REC
 
 Los totales y las sugerencias de filtros se obtienen del conjunto visible. Para un lector, la última actividad es la fecha más reciente entre el alta, los mensajes públicos y las actividades públicas. Esa misma fecha determina el orden de su bandeja. La incorporación de una nota interna solo cambia la cronología de gestión. El detalle comunica las acciones y transiciones disponibles en el momento de la consulta. La operación vuelve a comprobar sus condiciones bajo bloqueo.
 
-Las futuras notificaciones, los eventos y canales privados de Reverb, las métricas y los adjuntos deberán calcular destinatarios, fechas, conteos y metadatos sobre el contenido visible para el actor en ese momento. Una nota interna debe conservar la respuesta observable por un lector, incluida su posición en la bandeja. Al transferir el ticket se vuelve a evaluar el acceso también al historial previo y a los archivos asociados.
+Las futuras notificaciones, los eventos y canales privados de Reverb y las métricas deberán calcular destinatarios, fechas, conteos y metadatos sobre el contenido visible para el actor en ese momento. Una nota interna debe conservar la respuesta observable por un lector, incluida su posición en la bandeja. Al transferir el ticket se vuelve a evaluar el acceso también al historial previo y a los archivos asociados.
+
+## Evidencias adjuntas
+
+Un solicitante o gestor puede adjuntar a un ticket abierto o a cualquiera de sus mensajes públicos existentes. Solo un gestor puede marcar el archivo como `SUPPORT` o asociarlo a una nota interna. La nota fuerza visibilidad efectiva de soporte también en la actividad `ATTACHMENT_ADDED`. Un archivo de soporte puede acompañar un mensaje público. Un lector ve el mensaje y el recuento de sus archivos públicos. El cierre conserva las descargas autorizadas y exige reapertura para añadir evidencia. Subir archivos conserva la asignación, el estado y la primera respuesta. Cada alta genera historial. El dominio conserva los archivos y carece de una operación de borrado por usuario o administrador.
 
 ## Actions
 
