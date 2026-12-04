@@ -26,6 +26,12 @@
 | ADR-22 | Contrato HTTP de tickets por caso de uso | Resolver el ULID sobre tickets visibles. Distinguir recurso oculto (404), operación denegada (403), conflicto de estado (409) y entrada inválida (422). Las mutaciones delegan en las Actions. Las creaciones devuelven 201 y los demás comandos 204. [Contrato y ejemplos](API.md) |
 | ADR-23 | Adjuntar con una operación multipart posterior por archivo | El ticket o mensaje sobrevive a una subida fallida. El disco privado permite descarga autorizada, compensación y reconciliación de solo lectura. El historial conserva la visibilidad efectiva. La autora y Auri aceptaron el diseño. El checksum persistente por archivo queda como mejora futura. [Diseño y recuperación](ARCHITECTURE.md#almacenamiento-privado-y-recuperación) |
 
+## Notificaciones y publicación
+
+**ADR-24 · Visibilidad del estado actual y de los cambios.** La autora y Auri mantienen los campos actuales, filtros y orden de la API. Aceptan que comparar dos lecturas autorizadas permita deducir la evolución de prioridad, categoría o responsable. Las actividades de soporte, sus fechas y metadatos conservan su propio permiso. Cada efecto de una operación compuesta se evalúa por separado. La bandeja y el correo seleccionan un aviso por persona y operación. El canal de sesión permite invalidar lecturas públicas o permisos perdidos sin anunciar una actividad interna al lector. [Matriz](DOMAIN_RULES.md#destinatarios-y-visibilidad-de-las-notificaciones)
+
+**ADR-25 · Trabajo duradero en PostgreSQL.** Guardar el aviso y los trabajos de los canales habilitados en la misma transacción del ticket, usando la tabla existente de Laravel. La reserva independiente sucede después del commit. SMTP y Reverb admiten reintentos y se comprueban otra vez destinatario, acceso y sesión según el canal. Un fallo de encolado o la cancelación del guardado de un aviso revierte la operación. El reintento de un trabajo consume las referencias ya confirmadas. La repetición de una petición HTTP que crea contenido puede constituir una operación nueva. La aceptación externa puede ser ambigua. El protocolo de WebSocket se limita a invalidaciones y la recuperación usa la API. [Garantías, límites y operación](ARCHITECTURE.md#notificaciones-correo-y-reverb)
+
 ## Aplicación de ADR-21 en el bloque A
 
 La creación de tablas y secuencias parte de acceso restringido para APP. El permiso acompaña a la funcionalidad que lo necesita. En desarrollo lo aplica el propietario mediante SQL explícito y versionado ejecutado por la migración. La instalación inicial aplica `03-runtime.sql` en el punto exacto de las once migraciones base. Un registro posterior o incompleto se rechaza para preservar las revocaciones posteriores. Instalaciones nuevas, actualizaciones y CI reproducen los cambios posteriores al ejecutar las mismas migraciones. Conceder DML o `USAGE` a APP mediante `ALTER DEFAULT PRIVILEGES ... GRANT` extendería el acceso a todos los objetos futuros de esa clase creados por OWNER. Se mantiene la política restrictiva ensayada y aprobada con la autora y Auri. Véanse [aplicación en migraciones](DATABASE.md#permisos-en-migraciones-posteriores) y [resultados reales](SECURITY_HARDENING.md).
@@ -38,7 +44,7 @@ La aplicación de ADR-08, ADR-17 y ADR-20 en Ticket Workflow aprovecha los permi
 
 - En la fase de administración, definir cómo coordinar los cambios concurrentes de membresías, categorías y departamentos con la autorización y la validación del workflow. El bloqueo actual serializa las mutaciones de un mismo ticket.
 
-- Para Reverb, concretar el mecanismo de revocación de canales y de invalidación de datos cuando cambie la asignación, la membresía o el destino. Los permisos que debe respetar ya están acordados.
-- La autora y Auri revisaron el contrato implementado de tickets. Quedan por definir las reglas de administración, los destinatarios de notificaciones, las métricas y la UI.
+- Para el bloque de administración, coordinar las mutaciones de membresías y departamentos con la invalidación de sesiones y cachés. Las entregas encoladas ya vuelven a consultar permisos.
+- La autora y Auri revisaron el contrato de tickets. Quedan por definir las reglas de administración, las métricas y la UI.
 - Conservar los tres lotes privados y los cinco volúmenes de verificación hasta que se acuerde su destino. La política de retención definitiva y la configuración de producción siguen pendientes.
 - Confirmar requisitos formales y calendario de Universae. Documentación técnica del repo no equivale a memoria final.

@@ -32,6 +32,7 @@ backend/storage/*.key
 backend/storage/framework/cache/*
 backend/storage/framework/sessions/*
 backend/storage/framework/views/*
+backend/storage/framework/support-desk-worker-*.stop
 backend/storage/logs/*
 backend/bootstrap/cache/*.php
 

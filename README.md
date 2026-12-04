@@ -9,7 +9,12 @@ Plataforma de soporte interno por departamentos y proyecto final del grado de De
 - Autorización mediante Policies y `TicketAccess`. La consulta distingue solicitante, lectores y soporte departamental, y filtra contenido interno y adjuntos según permisos.
 - Datos ficticios con 54 tickets en seis estados y 12 usuarios. PostgreSQL separa administración, migraciones, aplicación y testing.
 - Once Actions gestionan el ciclo de vida del ticket y su historial en transacciones. El PR #7 integró el workflow en `60f596a`.
-- API REST de tickets integrada en `ce49768`. La rama de adjuntos añade subida multipart, consulta paginada, descarga privada y reconciliación de almacenamiento. [Contrato HTTP](docs/API.md)
+- API REST de tickets integrada en `ce49768`. El PR #9 integró los adjuntos privados en `7119ddf`. [Contrato HTTP](docs/API.md)
+- La rama `feature/ticket-notifications` incorpora la bandeja personal, correo en cola PostgreSQL y refresco mediante Laravel Reverb. Cada canal comprueba la visibilidad vigente. [Matriz de destinatarios](docs/DOMAIN_RULES.md#destinatarios-y-visibilidad-de-las-notificaciones)
+
+## Arranque en Windows
+
+Desde la raíz, `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\dev.ps1 start` inicia el entorno revisado. Usar `status` para consultar los procesos, `restart` tras cambiar código o configuración y `stop` para cerrar API, Reverb, worker y Mailpit. PostgreSQL permanece disponible. [Configuración y comandos individuales](docs/ARCHITECTURE.md#operación-local)
 
 ## Arranque del backend
 
@@ -19,7 +24,9 @@ Antes de activar adjuntos en una instalación, aplicar las dos migraciones poste
 
 ## Próximas fases
 
-El alcance posterior incluye notificaciones persistentes, correo asíncrono, canales privados con Reverb y dashboard de métricas. La SPA prevista utiliza Vue 3, TypeScript, Vite, Tailwind, Pinia, TanStack Query y Vue Router. Vitest, Playwright, la dockerización completa, CI/CD con GitHub Actions y Dependabot forman parte del roadmap.
+El correo local se captura con Mailpit y los canales personales se autorizan con la sesión Sanctum. La guía incluye el arranque y parada de Mailpit, Reverb y el worker, la recuperación de fallos y el ensayo aislado. [Operación local](docs/ARCHITECTURE.md#operación-local)
+
+Los siguientes bloques funcionales son dashboard, estadísticas, métricas y administración. La SPA prevista utiliza Vue 3, TypeScript, Vite, Tailwind, Pinia, TanStack Query, Vue Router y Echo. Vitest, Playwright, la dockerización completa y CI/CD siguen en el roadmap.
 
 ## Configuración de PostgreSQL
 
