@@ -6,9 +6,11 @@ use Illuminate\Support\Facades\DB;
 
 final class PersonalChannel
 {
-    public static function name(int $userId, string $sessionId): string
+    public static function name(int $userId, string $sessionId, int $version = 0): string
     {
-        return 'desk.'.hash_hmac('sha256', "ticket-channel|{$userId}|{$sessionId}", config('app.key'));
+        $key = "ticket-channel|{$userId}|{$sessionId}";
+
+        return 'desk.'.hash_hmac('sha256', $version ? "$key|$version" : $key, config('app.key'));
     }
 
     public static function sessions()

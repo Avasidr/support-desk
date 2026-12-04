@@ -22,7 +22,8 @@ Leyenda: [x] integrado o diseño base acordado; [ ] pendiente. No representa por
 - [x] Implementar localmente notificaciones, bandeja HTTP, correo asíncrono y Reverb con canales privados por sesión. Ensayo con PostgreSQL, Mailpit y WebSocket reales. [Operación](ARCHITECTURE.md#operación-local)
 - [x] Revisar el bloque con la autora y Auri y activar los transportes locales. API, SMTP y WebSocket se verificaron con APP restringido. El consumidor Echo corresponde a la futura SPA.
 - [x] Verificar el squash del PR #10 en `4ec85d6` y validar el backend del dashboard en la rama de feature: distribuciones, carga, tiempos, evolución y reaperturas, con scopes y filtros. [Contrato y muestras](API.md#dashboard-y-estadísticas)
-- [ ] Administración de usuarios, departamentos, categorías y membresías, incluida la coordinación de escrituras concurrentes con Ticket Workflow y la invalidación tras cambios de acceso.
+- [x] Verificar el squash del PR #11 en `c4b8c4d` e implementar y probar en `feature/administration` los cuatro catálogos, auditoría, coordinación con Ticket Workflow e invalidación de acceso.
+- [ ] Revisar e integrar administración y autorizar su activación en desarrollo con OWNER. Revisar el diseño original antes del frontend.
 - [ ] Vue 3 + TS + Tailwind + Vite, Pinia, TanStack Query, Router: login, layout, dashboard, cola/listado, detalle/timeline, creación, filtros, acciones permitidas, notas/adjuntos, notificaciones, accesibilidad, responsive, estados loading/error/empty. Revisar alcance de administración de catálogos y usuarios.
 - [ ] Integración real de cookies/CSRF, frontend unit tests y Playwright E2E, seguridad y regresiones. Validar roles y seis estados.
 - [ ] Dockerización completa, instrucciones de instalación reproducible, CI/CD GitHub Actions, auditorías Composer/npm, Dependabot, despliegue/demo sin coste obligatorio. Verificar límites y licencias de servicios opcionales.

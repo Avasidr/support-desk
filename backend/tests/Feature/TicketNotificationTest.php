@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Enums\TicketContentVisibility;
+use App\Actions\Admin\SaveCatalogEntry;
+use App\Enums\AdminCatalog;
 use App\Enums\TicketMessageType;
 use App\Enums\TicketPriority;
 use App\Enums\TicketVisibility;
@@ -258,6 +260,21 @@ final class TicketNotificationTest extends TestCase
         $this->postJson($url, $payload)->assertForbidden();
         $this->reader->forceFill(['is_active' => false])->save();
         $this->withHeader('Origin', 'http://127.0.0.1:5173')->postJson($url, $payload)->assertForbidden();
+    }
+
+    public function test_membership_revocation_hides_retained_notices_and_skips_pending_mail(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $member = $this->agent->supportMemberships()->sole();
+        $notice = $this->agent->notifications()->sole();
+        $action = app(SaveCatalogEntry::class);
+        $action->execute($admin, AdminCatalog::Memberships, $member->id, ['is_active' => false]);
+        $this->assertSame([], $this->kinds($this->agent));
+        (new SendTicketMail($this->agent->id, $notice->id))->handle(app(TicketInbox::class));
+        $this->assertCount(0, Mail::mailer('array')->getSymfonyTransport()->messages());
+        $action->execute($admin, AdminCatalog::Memberships, $member->id, ['is_active' => true]);
+        $this->assertSame(['CREATED'], $this->kinds($this->agent));
+        $this->assertSame($notice->id, $this->agent->notifications()->sole()->id);
     }
 
     public function test_rejected_operation_cannot_leave_notices_or_jobs(): void

@@ -17,6 +17,7 @@ use App\Models\TicketAttachment;
 use App\Models\TicketMessage;
 use App\Models\User;
 use App\Services\Authorization\TicketAccess;
+use App\Services\Authorization\DomainLocks;
 use App\Services\Notifications\TicketDelivery;
 use Closure;
 use Illuminate\Support\Facades\DB;
@@ -162,11 +163,13 @@ final class TicketWorkflow
     }
 
     /** Lock and reload before checking the policy: never authorize against a stale ticket. */
-    private function mutate(User $actor, Ticket $ticket, string $ability, Closure $operation, bool $allowClosed = false): mixed
+    private function mutate(User $actor, Ticket $ticket, string $ability, Closure $operation, bool $allowClosed = false, ?int $assigneeId = null, ?int $targetDepartment = null): mixed
     {
-        return DB::transaction(function () use ($actor, $ticket, $ability, $operation, $allowClosed) {
+        return DB::transaction(function () use ($actor, $ticket, $ability, $operation, $allowClosed, $assigneeId, $targetDepartment) {
             $current = Ticket::query()->lockForUpdate()->findOrFail($ticket->getKey());
-            $actor = User::query()->findOrFail($actor->getKey());
+            DomainLocks::users([$actor->id, $current->assigned_to_id, $assigneeId, $current->requester_id]);
+            DomainLocks::departments([$current->destination_department_id, $targetDepartment]);
+            $actor = $this->currentActor($actor);
             $decision = Gate::forUser($actor)->inspect($ability, $current);
             if ($decision->denied() && ! $this->access->canView($actor, $current)) {
                 $decision->asNotFound();
@@ -187,7 +190,9 @@ final class TicketWorkflow
     public function create(User $actor, int $departmentId, int $categoryId, string $subject, string $description, Visibility $visibility = Visibility::PRIVATE): Ticket
     {
         return DB::transaction(function () use ($actor, $departmentId, $categoryId, $subject, $description, $visibility) {
-            $actor = User::query()->findOrFail($actor->getKey());
+            DomainLocks::users([$actor->id]);
+            DomainLocks::departments([$departmentId]);
+            $actor = $this->currentActor($actor);
             Gate::forUser($actor)->authorize('create', Ticket::class);
             $category = $this->target($departmentId, $categoryId);
             $ticket = new Ticket;
@@ -238,6 +243,14 @@ final class TicketWorkflow
         });
     }
 
+    private function currentActor(User $actor): User
+    {
+        $current = User::findOrFail($actor->getKey());
+        abort_unless((int) $actor->session_version === (int) $current->session_version, 401);
+
+        return $current;
+    }
+
     public function claim(User $actor, Ticket $ticket): Ticket
     {
         return $this->mutate($actor, $ticket, 'claim', function (Ticket $current, User $actor) {
@@ -255,7 +268,7 @@ final class TicketWorkflow
             $this->persist($current);
 
             return $current;
-        });
+        }, assigneeId: $assigneeId);
     }
 
     public function unassign(User $actor, Ticket $ticket): Ticket
@@ -362,7 +375,7 @@ final class TicketWorkflow
             $this->persist($current);
 
             return $current;
-        });
+        }, targetDepartment: $departmentId);
     }
 
     public function close(User $actor, Ticket $ticket, string $resolution): Ticket

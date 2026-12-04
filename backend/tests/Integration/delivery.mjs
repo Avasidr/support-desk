@@ -8,6 +8,7 @@ import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { verifyDashboard } from './dashboard.mjs';
+import { verifyAdministration } from './administration.mjs';
 
 const token = () => randomBytes(24).toString('hex');
 const name = 'desk-drill-' + randomBytes(8).toString('hex');
@@ -89,6 +90,7 @@ async function subscribe(http, wsUrl) {
 }
 
 async function runDrill() {
+    const administration = process.argv[2] === '--administration';
     const dashboard = process.argv[2] === '--dashboard';
     const pg = container('-pg', ['--tmpfs', '/var/lib/postgresql/data', '-p', '127.0.0.1::5432',
         '--mount', 'type=bind,src=' + resolve('../docker/postgres') + ',dst=/provision,readonly',
@@ -132,8 +134,14 @@ async function runDrill() {
     service([...ini, '-S', '127.0.0.1:' + webPort,
         resolve('vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php')], env, resolve('public'));
     await until(async () => fetch(base + '/up').then(r => r.ok).catch(() => false), 'HTTP server');
-    if (dashboard) {
+    if (dashboard || administration) {
         fixture('dashboard-admin', ownerEnv);
+        if (administration) {
+            const wsUrl = 'ws://127.0.0.1:' + wsPort + '/app/' + env.REVERB_APP_KEY + '?protocol=7';
+            await verifyAdministration(() => client(base), password, http => subscribe(http, wsUrl),
+                () => run('php', ['artisan', 'queue:work', 'ticket-delivery', '--stop-when-empty', '--sleep=0'], env), until);
+            return;
+        }
         await verifyDashboard(() => client(base), source, target, password);
         return;
     }

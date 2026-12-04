@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AuthenticatedUserResource;
+use App\Models\User;
+use App\Services\Authorization\DomainLocks;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -33,7 +36,18 @@ class SessionController extends Controller
         }
 
         $guard = Auth::guard('web');
-        if (! $guard->attempt($credentials + ['is_active' => true])) {
+        $user = DB::transaction(function () use ($guard, $credentials) {
+            $id = User::where('email', $credentials['email'])->value('id');
+            DomainLocks::users([$id]);
+            if (! $guard->attempt($credentials + ['id' => $id, 'is_active' => true])) {
+                return null;
+            }
+            $user = $guard->user();
+            $user->forceFill(['last_login_at' => now()])->saveOrFail();
+
+            return $user;
+        });
+        if (! $user) {
             RateLimiter::hit($key, 60);
             throw ValidationException::withMessages([
                 'email' => [__('auth.failed')],
@@ -41,8 +55,7 @@ class SessionController extends Controller
         }
 
         $request->session()->regenerate();
-        $user = $guard->user();
-        $user->forceFill(['last_login_at' => now()])->save();
+        $request->session()->put('account_version', (int) $user->session_version);
         RateLimiter::clear($key);
 
         return new AuthenticatedUserResource($user);
