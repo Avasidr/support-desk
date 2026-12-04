@@ -17,6 +17,7 @@ use App\Models\TicketAttachment;
 use App\Models\TicketMessage;
 use App\Models\User;
 use App\Services\Authorization\TicketAccess;
+use App\Services\Notifications\TicketDelivery;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -30,6 +31,7 @@ final class TicketWorkflow
         private TicketAccess $access,
         private TicketPriorityResolver $priorities,
         private TicketTransitions $transitions,
+        private TicketDelivery $delivery,
     ) {}
 
     private function fail(string $field, string $message): never
@@ -65,7 +67,10 @@ final class TicketWorkflow
         $message->forceFill([
             'ticket_id' => $ticket->id, 'author_id' => $actor->id,
             'type' => $type, 'body' => $this->text($body, 'body'),
-        ])->save();
+        ]);
+        if (! $message->save()) {
+            throw new \RuntimeException('Message write was cancelled.');
+        }
 
         return $message;
     }
@@ -171,7 +176,11 @@ final class TicketWorkflow
                 $this->activeTicket($current);
             }
 
-            return $operation($current, $actor);
+            $before = $this->delivery->snapshot($current);
+            $result = $operation($current, $actor);
+            $this->delivery->record($current, $actor, $before);
+
+            return $result;
         }, 3);
     }
 
@@ -192,6 +201,7 @@ final class TicketWorkflow
             ]);
             $this->persist($ticket);
             $this->activity($ticket, $actor, Activity::CREATED, ['status' => Status::OPEN->value], ContentVisibility::PUBLIC);
+            $this->delivery->record($ticket, $actor);
 
             return $ticket;
         }, 3);

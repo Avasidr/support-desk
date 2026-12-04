@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
@@ -55,7 +56,7 @@ class User extends Authenticatable
     }
 
     #[Scope]
-    protected function eligibleForAssignment(Builder $query, int $departmentId): void
+    protected function eligibleForAssignment(Builder $query, int|Expression $departmentId): void
     {
         $query->where('is_active', true)->whereHas('supportMemberships', fn (Builder $memberships) => $memberships->activeInActiveDepartment()->where('department_id', $departmentId));
     }

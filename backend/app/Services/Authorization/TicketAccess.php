@@ -109,10 +109,12 @@ class TicketAccess
         return $this->isRequester($user, $ticket) || $this->canManage($user, $ticket);
     }
 
-    private function visibleContent(User $user, Ticket $ticket, Builder $query, Closure $public): Builder
+    private function visibleContent(User $user, ?Ticket $ticket, Builder $query, Closure $public): Builder
     {
-        $query->where('ticket_id', $ticket->getKey())
-            ->whereIn('ticket_id', $this->visibleTickets($user)->select('tickets.id'));
+        if ($ticket !== null) {
+            $query->where('ticket_id', $ticket->getKey());
+        }
+        $query->whereIn('ticket_id', $this->visibleTickets($user)->select('tickets.id'));
         if ($this->isAdmin($user)) {
             return $query;
         }
@@ -124,19 +126,19 @@ class TicketAccess
         });
     }
 
-    public function visibleMessages(User $user, Ticket $ticket): Builder
+    public function visibleMessages(User $user, ?Ticket $ticket = null): Builder
     {
         return $this->visibleContent($user, $ticket, TicketMessage::query(),
             fn (Builder $public) => $public->where('type', TicketMessageType::PUBLIC->value));
     }
 
-    public function visibleActivities(User $user, Ticket $ticket): Builder
+    public function visibleActivities(User $user, ?Ticket $ticket = null): Builder
     {
         return $this->visibleContent($user, $ticket, TicketActivity::query(),
             fn (Builder $public) => $public->where('visibility', TicketContentVisibility::PUBLIC->value));
     }
 
-    public function visibleAttachments(User $user, Ticket $ticket): Builder
+    public function visibleAttachments(User $user, ?Ticket $ticket = null): Builder
     {
         return $this->visibleContent($user, $ticket, TicketAttachment::query(), function (Builder $public): void {
             $public->where('visibility', TicketContentVisibility::PUBLIC->value)

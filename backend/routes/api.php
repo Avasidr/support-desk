@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Auth\SessionController;
+use App\Http\Controllers\Notifications\ChannelController;
+use App\Http\Controllers\Notifications\NotificationController;
 use App\Http\Controllers\Tickets\TicketAttachmentController;
 use App\Http\Controllers\Tickets\TicketController;
 use App\Http\Controllers\Tickets\TicketOptionsController;
@@ -21,6 +23,16 @@ Route::prefix('auth')->group(function () {
         Route::post('logout', [SessionController::class, 'logout']);
     });
 });
+
+Route::middleware(['auth:sanctum', RequireSpaSession::class, EnsureActiveUser::class])
+    ->group(function () {
+        Route::get('notifications', [NotificationController::class, 'index']);
+        Route::get('notifications/unread-count', [NotificationController::class, 'unreadCount']);
+        Route::patch('notifications/read-all', [NotificationController::class, 'read']);
+        Route::patch('notifications/{notification}/read', [NotificationController::class, 'read'])->whereUuid('notification');
+        Route::get('realtime/channel', [ChannelController::class, 'show']);
+        Route::post('broadcasting/auth', [ChannelController::class, 'authorizeChannel']);
+    });
 
 Route::middleware(['auth:sanctum', RequireSpaSession::class, EnsureActiveUser::class])
     ->prefix('tickets')->name('tickets.')->group(function () {
