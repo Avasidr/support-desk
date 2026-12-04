@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\SessionController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Notifications\ChannelController;
 use App\Http\Controllers\Notifications\NotificationController;
 use App\Http\Controllers\Tickets\TicketAttachmentController;
@@ -26,6 +27,12 @@ Route::prefix('auth')->group(function () {
 
 Route::middleware(['auth:sanctum', RequireSpaSession::class, EnsureActiveUser::class])
     ->group(function () {
+        Route::prefix('dashboard/{scope}')->whereIn('scope', ['personal', 'department', 'global'])
+            ->middleware('cache.headers:private;no_store')
+            ->can('viewDashboard', [Ticket::class, 'scope'])->group(function () {
+                Route::get('summary', [DashboardController::class, 'summary']);
+                Route::get('history', [DashboardController::class, 'history']);
+            });
         Route::get('notifications', [NotificationController::class, 'index']);
         Route::get('notifications/unread-count', [NotificationController::class, 'unreadCount']);
         Route::patch('notifications/read-all', [NotificationController::class, 'read']);

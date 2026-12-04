@@ -30,7 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api/*') || $request->expectsJson());
         $exceptions->respond(function (Response $response, Throwable $error, Request $request) {
-            if ($request->is('api/tickets', 'api/tickets/*', 'api/notifications', 'api/notifications/*', 'api/realtime/*', 'api/broadcasting/*') && $response instanceof JsonResponse && ! $error instanceof ValidationException) {
+            if ($request->is('api/tickets', 'api/tickets/*', 'api/notifications', 'api/notifications/*', 'api/realtime/*', 'api/broadcasting/*', 'api/dashboard/*') && $response instanceof JsonResponse && ! $error instanceof ValidationException) {
                 $status = $response->getStatusCode();
                 $response->setData(['message' => Response::$statusTexts[$status] ?? ($status === 419 ? 'Session or CSRF token expired.' : 'Request failed.')]);
             }
