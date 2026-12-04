@@ -31,6 +31,15 @@ return [
 
     'connections' => [
 
+        'ticket-delivery' => [
+            'driver' => 'database',
+            'connection' => 'pgsql',
+            'table' => 'jobs',
+            'queue' => 'ticket-delivery',
+            'retry_after' => 90,
+            'after_commit' => false,
+        ],
+
         'sync' => [
             'driver' => 'sync',
         ],

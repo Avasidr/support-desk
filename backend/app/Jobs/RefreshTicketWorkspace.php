@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Models\Ticket;
+use App\Models\User;
+use App\Services\Authorization\TicketAccess;
+use App\Services\Notifications\PersonalChannel;
+use App\Services\Notifications\TicketInbox;
+use Illuminate\Broadcasting\PrivateChannel;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Support\Facades\Broadcast;
+
+/** One authenticated account, no ticket identifiers or operation metadata on the wire. */
+final class RefreshTicketWorkspace implements ShouldQueue
+{
+    public int $tries = 4;
+
+    public int $timeout = 20;
+
+    public array $backoff = [5, 30, 120];
+
+    public function __construct(public int $userId, public ?int $ticketId = null, public array $changes = [], public bool $revoked = false) {}
+
+    public function handle(TicketInbox $inbox, TicketAccess $access): void
+    {
+        if (! config('ticket_delivery.realtime')) {
+            return;
+        }
+        $user = User::where('is_active', true)->find($this->userId);
+        if (! $user) {
+            return;
+        }
+        if ($this->ticketId !== null) {
+            $ticket = Ticket::find($this->ticketId);
+            if (! $ticket) {
+                return;
+            }
+            $allowed = $this->revoked ? ! $access->canManage($user, $ticket)
+                : collect($this->changes)->contains(fn ($change) => $inbox->canSee($user, $ticket, $change));
+            if (! $allowed) {
+                return;
+            }
+        }
+        $channels = PersonalChannel::sessions()->where('user_id', $user->id)->pluck('id')
+            ->map(fn ($session) => new PrivateChannel(PersonalChannel::name($user->id, $session)));
+        if ($channels->isNotEmpty()) {
+            try {
+                Broadcast::connection('reverb')->broadcast($channels->all(), 'desk.refresh', [
+                    'scope' => $this->ticketId === null ? 'inbox' : 'workspace',
+                ]);
+            } catch (\Exception) {
+                // HTTP client exceptions may contain a signed publication URL.
+                throw new \RuntimeException('Ticket broadcast failed. Check the configured Reverb service.');
+            }
+        }
+    }
+}
