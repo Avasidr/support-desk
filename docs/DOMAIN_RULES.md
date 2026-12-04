@@ -40,7 +40,7 @@ CloseTicket permite cerrar un ticket no cerrado; ReopenTicket solo CLOSED -> REC
 
 Los totales y las sugerencias de filtros se obtienen del conjunto visible. Para un lector, la última actividad es la fecha más reciente entre el alta, los mensajes públicos y las actividades públicas. Esa misma fecha determina el orden de su bandeja. La incorporación de una nota interna solo cambia la cronología de gestión. El detalle comunica las acciones y transiciones disponibles en el momento de la consulta. La operación vuelve a comprobar sus condiciones bajo bloqueo.
 
-Las futuras notificaciones, los eventos y canales privados de Reverb y las métricas deberán calcular destinatarios, fechas, conteos y metadatos sobre el contenido visible para el actor en ese momento. Una nota interna debe conservar la respuesta observable por un lector, incluida su posición en la bandeja. Al transferir el ticket se vuelve a evaluar el acceso también al historial previo y a los archivos asociados.
+La bandeja personal y los eventos privados de Reverb calculan audiencia y conteos sobre contenido autorizado. Las futuras métricas compartirán ese criterio. Una nota interna conserva la respuesta observable por un lector, incluida su posición en la bandeja. Al transferir el ticket se vuelve a evaluar el acceso también al historial previo y a los archivos asociados.
 
 ## Evidencias adjuntas
 
@@ -65,3 +65,29 @@ ReopenTicket: public function execute(User $actor, Ticket $ticket, string $reaso
 TransferTicket: public function execute(User $actor, Ticket $ticket, int $departmentId, int $categoryId): Ticket
 UnassignTicket: public function execute(User $actor, Ticket $ticket): Ticket
 ```
+
+## Destinatarios y visibilidad de las notificaciones
+
+La autora y Auri acordaron conservar el estado, la prioridad, la categoría, el responsable y el destino actuales para todo lector autorizado. El lector puede comparar dos consultas, filtrar por esos campos u ordenar por prioridad. La visibilidad del historial se aplica de forma independiente a cada mensaje, actividad o adjunto. Una nota interna o un adjunto restringido conserva la fecha de última actividad, los conteos y el historial del lector. Una operación exclusivamente interna tampoco modifica su bandeja de notificaciones ni genera correo o señales de refresco para ese lector.
+
+En esta matriz, **equipo** significa miembros activos del destino activo que pueden gestionar el ticket con su asignación vigente. **Responsable o equipo** selecciona al responsable elegible y recurre al equipo si el ticket carece de responsable elegible. El actor queda excluido de la bandeja y el correo. El rol global ADMIN por sí solo y la visibilidad ORGANIZATION no incluyen a nadie en una lista de notificación.
+
+| Hecho | Visibilidad del hecho | Destinatarios de la bandeja | Correo al activar SMTP |
+|---|---|---|---|
+| Alta | Pública | Equipo del destino | Sí |
+| Asignación o reclamación | Soporte | Nuevo responsable | Sí |
+| Desasignación | Soporte | Anterior responsable y supervisores del equipo que conserven autorización | — |
+| Respuesta pública del solicitante | Pública | Responsable o equipo | Sí |
+| Respuesta pública de soporte | Pública | Solicitante | Sí |
+| Nota interna | Soporte | Equipo | — |
+| Cambio ordinario de estado | Pública | Solicitante y responsable elegible | — |
+| Prioridad o reclasificación | Soporte | Equipo | — |
+| Transferencia | Pública | Equipo del nuevo destino y solicitante | Sí |
+| Cierre | Pública | Solicitante y responsable elegible | Sí |
+| Reapertura | Pública | Responsable o equipo | Sí |
+| Adjunto público | Pública | Desde el solicitante, responsable o equipo. Desde soporte, solicitante | — |
+| Adjunto restringido o asociado a nota interna | Soporte | Equipo | — |
+
+Cada operación selecciona como máximo un aviso por persona. Transferencia, cierre y reapertura tienen precedencia sobre sus efectos derivados. Una respuesta prima sobre la autoasignación y el cambio ordinario de estado. Una asignación prima sobre el cambio de estado para el responsable. Se elige entre los hechos que corresponden a **esa persona**. En una asignación que también pasa de OPEN a RECEIVED, el solicitante puede recibir STATUS_CHANGED sin metadatos de asignación. Confirmar una asignación o prioridad que ya tenía el mismo valor y que no genera actividad tampoco crea avisos.
+
+La audiencia en tiempo real se calcula aparte. Una sesión con lectura organizacional puede refrescar un cambio público sin recibir aviso ni correo. Una sesión de soporte puede refrescar cambios internos, incluidos los del propio actor. Una pérdida efectiva de gestión admite una invalidación genérica para retirar el contenido en caché. Los eventos internos posteriores se comprueban con los permisos vigentes. Las notificaciones del equipo quedan vinculadas al departamento y al cometido que justificó su creación. Una transferencia puede ocultar avisos antiguos incluso si el usuario conserva lectura pública. Al recuperarse la membresía, el aviso vuelve a la bandeja con su UUID y su estado de lectura anterior si la función, el destino y el contenido vuelven a ser elegibles. La recuperación de acceso por sí sola no crea un aviso ni reencola correo.

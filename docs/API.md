@@ -189,3 +189,24 @@ Los errores llevan `message`. Los 409 y 422 añaden `errors` con listas por camp
 ```json
 {"message":"A public message is required when waiting for the requester.","errors":{"body":["A public message is required when waiting for the requester."]}}
 ```
+
+## Notificaciones y sincronización de la SPA
+
+Sesión Sanctum activa, cookies de primera parte y CSRF en escrituras. La regla acordada conserva los campos y filtros actuales del ticket, incluido el orden por prioridad. El histórico de asignación, prioridad y reclasificación es de soporte. Un lector puede comparar los valores actuales de dos respuestas HTTP. Los canales nuevos respetan la visibilidad de cada hecho, también dentro de una operación compuesta.
+
+| Método | Ruta | Respuesta |
+|---|---|---|
+| GET | `/api/notifications` | Página Laravel con `data`, `links` y `meta`. Admite `page`, `per_page` (1–100, predeterminado 25) y `status=read\|unread`. Omitir el filtro devuelve ambos estados. Orden por `created_at DESC, id DESC` |
+| GET | `/api/notifications/unread-count` | `{"data":{"unread_count":3}}` |
+| PATCH | `/api/notifications/{uuid}/read` | 204, también si estaba leída. Un UUID ajeno, invisible o inexistente devuelve el mismo 404 |
+| PATCH | `/api/notifications/read-all` | 204, incluso si hay cero pendientes. Afecta a los avisos propios visibles en ese momento |
+| GET | `/api/realtime/channel` | `data.channel` con el nombre privado de la sesión, sin prefijo de transporte. La respuesta impide almacenamiento en caché |
+| POST | `/api/broadcasting/auth` | Recibe `socket_id` y `channel_name` con prefijo `private-`. Devuelve la firma del protocolo para ese socket y ese canal |
+
+Las respuestas de la bandeja exponen exclusivamente `id` (UUID), `kind`, `ticket_public_id` (ULID), `created_at` y `read_at` (nulo si pendiente). La SPA abre `/tickets/{ticket_public_id}` y consulta el detalle mediante la API autenticada. Los valores de `kind` son `CREATED`, `ASSIGNED`, `UNASSIGNED`, `PUBLIC_REPLY`, `INTERNAL_NOTE`, `STATUS_CHANGED`, `PRIORITY_CHANGED`, `CATEGORY_CHANGED`, `DEPARTMENT_CHANGED`, `CLOSED`, `REOPENED`, `PUBLIC_ATTACHMENT` e `INTERNAL_ATTACHMENT`. La autorización precede a la paginación, al contador y a cada marcado. Los PATCH admiten cuerpo vacío u objeto JSON vacío. Un filtro desconocido o inválido devuelve 422.
+
+La suscripción requiere la sesión web activa y el origen de la SPA. El endpoint de autorización rechaza con 403 el canal de otra persona o sesión y con 401 la ausencia de autenticación. La falta de sesión de primera parte o CSRF puede dar 419. Con el servicio deshabilitado, los endpoints de tiempo real devuelven 503 para una sesión autenticada.
+
+**Integración prevista con Vue y Echo.** Tras el login, obtener el nombre y suscribirse con `Echo.private(channel).listen('.desk.refresh', handler)`. Configurar el broadcaster `reverb`, la clave pública, host y puerto del WebSocket, y un autorizador que haga POST a `/api/broadcasting/auth` con el cliente HTTP de la SPA (`withCredentials`, `withXSRFToken`). El punto inicial es `/sanctum/csrf-cookie`. La firma se solicita de nuevo al reconectar. El secreto de firma y el identificador de sesión sin derivar permanecen en el servidor.
+
+El evento contiene únicamente `{"scope":"workspace"}` o `{"scope":"inbox"}`. Para `inbox`, invalidar bandeja y contador. Para `workspace`, retirar de pantalla el detalle cacheado e invalidar además listados, detalle abierto, conversación, historial, opciones y adjuntos. Agrupar ráfagas y volver a obtener los datos autorizados. Al entrar o reconectar, suscribirse antes de la carga inicial y repetir el refresco si llega una señal durante esa carga. Al recuperar el foco o tras una desconexión, volver a consultar aunque no llegue ningún evento. Ante 404 purgar el ticket, ante 401/403 de sesión cerrar el canal y limpiar la caché privada. Las pestañas con la misma cookie comparten canal. Otro login del mismo usuario tiene canal propio. La pestaña que inició la operación también puede recibir el refresco. Un cierre de sesión puede comunicarse mediante `BroadcastChannel` entre pestañas de esa sesión para desconectar Echo, cancelar lecturas en curso y vaciar su caché. Un 403 específico de una operación requiere actualizar permisos y acciones disponibles. Evitar conservar en almacenamiento persistente las respuestas privadas.
