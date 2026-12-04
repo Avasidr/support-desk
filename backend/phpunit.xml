@@ -33,6 +33,8 @@
         <server name="DB_DATABASE" value="support_desk_test"/>
         <!-- A nonempty DB_URL is rejected by Tests\TestCase before a connection is opened. -->
         <env name="MAIL_MAILER" value="array" force="true"/>
+        <env name="TICKET_MAIL_ENABLED" value="false" force="true"/>
+        <server name="TICKET_MAIL_ENABLED" value="false"/>
         <server name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync" force="true"/>
         <server name="QUEUE_CONNECTION" value="sync"/>

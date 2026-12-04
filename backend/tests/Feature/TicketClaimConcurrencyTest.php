@@ -70,6 +70,9 @@ final class TicketClaimConcurrencyTest extends TestCase
             } finally {
                 $worker->stop(0);
                 DB::transaction(function () use ($ticket, $category, $requester, $first, $second, $department): void {
+                    foreach ([$requester, $first, $second] as $user) {
+                        $user->notifications()->delete();
+                    }
                     $ticket->activities()->delete();
                     $ticket->delete();
                     $category->delete();
