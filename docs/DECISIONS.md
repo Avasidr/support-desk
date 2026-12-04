@@ -42,11 +42,12 @@ La creación de tablas y secuencias parte de acceso restringido para APP. El per
 
 La aplicación de ADR-08, ADR-17 y ADR-20 en Ticket Workflow aprovecha los permisos existentes de APP. El bloqueo se toma sobre el ticket y las consultas de autorización y elegibilidad leen los catálogos. La prueba de contención inicia un proceso PHP auxiliar que aplica el mismo guard de PHPUnit y abre su propia sesión PostgreSQL. El ejecutor de PHPUnit sigue siendo secuencial. Los filtros de mensajes, actividades y adjuntos resuelven el permiso en la consulta que recupera o cuenta el contenido.
 
+**ADR-27 · Administración e historial.** La autora eligió la baja inmediata con conservación del responsable registrado hasta intervención de un supervisor. La administración global exige ADMIN activo. Una auditoría duradera registra actor y cambios. Las operaciones administrativas conservan tickets, prioridades y referencias. La revocación total usa versiones de sesión. Los cambios parciales vuelven a evaluar permisos y generan invalidaciones privadas para su audiencia.
+
+**ADR-28 · Consistencia entre catálogos y tickets.** Usar claves transaccionales compartidas o exclusivas por usuario y departamento, más una clave para el conjunto de administradores activos. Conservar el bloqueo previo de la fila del ticket. Comprobar la elegibilidad después de adquirir las claves y serializar cambios de jerarquía dentro de su departamento. [Orden y alcance](ARCHITECTURE.md#coordinación-con-administración)
+
 ## Decisiones pendientes / puntos de revisión
 
-- En la fase de administración, definir cómo coordinar los cambios concurrentes de membresías, categorías y departamentos con la autorización y la validación del workflow. El bloqueo actual serializa las mutaciones de un mismo ticket.
-
-- Para el bloque de administración, coordinar las mutaciones de membresías y departamentos con la invalidación de sesiones y cachés. Las entregas encoladas ya vuelven a consultar permisos.
-- La autora y Auri revisaron el contrato de tickets. Quedan por definir las reglas de administración y la UI. ADR-26 establece las métricas del backend.
+- Revisar el PR administrativo y autorizar por separado la migración incremental en desarrollo. Después, revisar el diseño original para Vue.
 - Conservar los tres lotes privados y los cinco volúmenes de verificación hasta que se acuerde su destino. La política de retención definitiva y la configuración de producción siguen pendientes.
 - Confirmar requisitos formales y calendario de Universae. Documentación técnica del repo no equivale a memoria final.

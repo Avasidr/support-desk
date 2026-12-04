@@ -257,3 +257,13 @@ Se verificó en GitHub el squash del PR #10 en `4ec85d6` y la equivalencia del �
 - La revisión de formato conservó la disposición compacta preexistente de `TicketPolicy`. Pint identifica en ella las mismas reglas pendientes que en main. El resto del PHP de la fase pasó la comprobación.
 
 Pendiente de revisión del PR. La atribución histórica por equipo ejecutor, los SLA y el rendimiento a escala no forman parte de las cifras verificadas. El siguiente bloque será administración de usuarios, departamentos, membresías y categorías, con coordinación de sus escrituras concurrentes con Ticket Workflow.
+
+## 04-12-2026 · Administración del backend
+
+Verificado el PR #11 integrado por squash en c4b8c4d con el árbol 40ed75d9 de 15a30fe. Main avanzó por fast-forward. Se retiró la rama local integrada y se creó feature/administration.
+
+- Cuatro catálogos bajo /api/admin, auditoría transaccional, protección del último ADMIN y bloqueos compartidos con el workflow. La autora confirmó la baja inmediata con conservación de la asignación.
+- TEST recibió denegación TCP a desarrollo. La conexión de escritura confirmó support_desk_test y support_desk_test_user como rol y login. PHPUnit secuencial pasó 156 pruebas con 1380 aserciones. Tres carreras usaron escritores independientes y pg_blocking_pids para verificar la contención antes del commit.
+- Desde backend, node tests/Integration/delivery.mjs --administration crea un PostgreSQL efímero, aplica las migraciones con OWNER y comprueba permisos efectivos. APP recorrió la administración por HTTP con Sanctum y CSRF. Hubo invalidaciones privadas en el socket de la cuenta afectada y silencio en el de una cuenta ajena. Un reset retiró la sesión y un trabajo pendiente dejó de alcanzar el socket antiguo.
+- La comprobación de desarrollo fue de lectura con APP y el estado de migraciones se consultó con OWNER. Se observaron 54 tickets, 12 usuarios y 13 migraciones aplicadas. La migración 14 queda pendiente de aprobación. Coste adicional 0 €.
+- Próximo paso: revisión del PR y activación coordinada con la autora. Después, revisar el diseño original para Vue. La recepción de una señal por el navegador en producción y el rendimiento con catálogos grandes siguen pendientes.

@@ -242,3 +242,30 @@ Filtros opcionales e independientes: `department_id` (entero positivo, destino a
 ```
 
 `days` contiene objetos `{date,created,closed,reopened}` en orden ascendente de día UTC. Vue puede completar con ceros los días omitidos al dibujar un intervalo. `reopened` cuenta hechos y `reopened_tickets` cuenta tickets distintos en todo el intervalo. Una media sin muestra es `null`; el valor numérico cero representa un intervalo medido de cero segundos. Cada endpoint obtiene su propia instantánea. Una modificación entre las dos peticiones puede cambiar la cartera. Incluir alcance y filtros en la clave de caché del cliente, invalidar ante `workspace` y retirar los resultados al cambiar de identidad o perder el acceso. [Fórmulas y límites de atribución](DOMAIN_RULES.md#poblaciones-y-cálculo-de-métricas)
+
+## Administración global
+
+Todas las rutas de este bloque requieren sesión Sanctum de ADMIN activo, origen SPA y CSRF en escrituras. La base es `/api/admin/{catalog}`, con `users`, `departments`, `memberships` o `categories`. Los identificadores son enteros positivos. Los tickets conservan sus ULID.
+
+| Método y sufijo | Resultado |
+|---|---|
+| GET base | Página Laravel con `data`, `links` y `meta`. Parámetros `page` desde 1 y `per_page` entre 1 y 100 (25 por defecto). |
+| GET base/{id} | 200 con `data` y los campos de la tabla inferior. |
+| POST base | 201 con el recurso creado. Enviar objeto JSON. |
+| PATCH base/{id} | 200 con el recurso actualizado. Enviar los campos que cambian. `is_active: false` suspende el recurso. |
+| POST /api/admin/users/{id}/password | 200 con el usuario. Cuerpo JSON con la nueva `password`; revoca todos sus logins. Límite de diez peticiones por minuto. |
+
+| Catálogo | Campos devueltos además de id | Obligatorios en alta | Filtros además de is_active |
+|---|---|---|---|
+| users | name, email, department_id, role, is_active | name, email, role, password | q sobre nombre/correo, department_id, role |
+| departments | code, name, color, sort_order, is_active, accepts_tickets | code, name | q sobre nombre/código, accepts_tickets |
+| memberships | user_id, department_id, role, is_active | user_id, department_id, role | user_id, department_id, role |
+| categories | department_id, parent_id, code, name, default_priority, sort_order, is_active | department_id, code, name | department_id obligatorio, q sobre nombre/código, parent_id |
+
+En alta se puede enviar cualquier campo devuelto salvo `id`. En PATCH se conservan las dos referencias de la membresía y el departamento de la categoría. El cambio de contraseña tiene su propia ruta. `q` busca texto literal, hasta 120 caracteres, sin distinguir mayúsculas. Los filtros booleanos de URL aceptan 0 y 1. Los listados de departamentos y categorías ordenan por `sort_order` y después por id. Usuarios y membresías ordenan por id. Para navegar por el árbol, `?department_id=3&parent_id=` lista raíces, `&parent_id=8` lista hijos directos. Omitir parent_id devuelve el departamento completo por páginas con referencias al padre. Para mostrar equipos de un usuario o miembros de soporte de un departamento, filtrar `memberships` por la referencia correspondiente.
+
+Los roles admitidos son USER/ADMIN y AGENT/LEAD. La prioridad opcional acepta LOW, MEDIUM, HIGH, URGENT o null. El nombre tiene hasta 120 caracteres. El código de departamento admite 50 y el de categoría 60. El orden es un entero entre 0 y 32767. El color admite `#RRGGBB` o null. Departamento de origen, categoría padre y prioridad admiten null. El correo se normaliza a minúsculas y tiene hasta 255 caracteres. La contraseña individual exige al menos 14 caracteres y hasta 72 bytes. Las altas usan actividad habilitada y orden cero por defecto. Los departamentos admiten altas por defecto.
+
+Los errores usan 401 para sesión ausente o revocada, 403 para acceso denegado, 404 para recurso ausente, 405 para DELETE, 409 para la pérdida del último ADMIN activo y 422 con `errors` para referencias, ciclos, duplicados o campos inválidos. En escrituras, 400 indica JSON malformado y 415 un cuerpo con formato incompatible. El control CSRF puede responder 419. Las respuestas de lectura administrativa llevan `private, no-store`.
+
+Vue debe tratar `desk.refresh` con `scope=workspace` como una indicación de volver a consultar identidad, permisos, catálogos y datos visibles. Un 401 requiere iniciar sesión. Revalidar también al recuperar foco, reconectar o abrir un selector, incluso si el socket anterior sigue abierto. El servidor aplica la autorización en cada petición.
