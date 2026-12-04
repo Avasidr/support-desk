@@ -24,4 +24,4 @@ El PR #10 quedó integrado por squash en `4ec85d6`, con árbol idéntico a `e007
 
 ## Estado administrativo al 04-12-2026
 
-El PR #11 quedó integrado en c4b8c4d con el mismo árbol que 15a30fe. La rama feature/administration incorpora la administración global de los cuatro catálogos, auditoría y coordinación con el workflow. El ensayo efímero reproduce el contrato con APP y Reverb. Desarrollo mantiene 13 migraciones aplicadas, 54 tickets y 12 usuarios. La activación de la migración 14 requiere aprobación independiente. El siguiente bloque es la revisión del diseño original y la implementación de Vue.
+El PR #11 quedó integrado en c4b8c4d y el PR #12 en e070aae. La autora y Auri revisaron la administración de los cuatro catálogos, la auditoría y la coordinación con el workflow. Desarrollo tiene 14 migraciones aplicadas, 54 tickets y 12 usuarios. El seguimiento incorpora el filtro de tickets abiertos con responsable no elegible para supervisión. El siguiente bloque es la revisión del diseño original y la implementación de Vue.

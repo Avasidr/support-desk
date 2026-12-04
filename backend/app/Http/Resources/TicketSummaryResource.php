@@ -20,6 +20,7 @@ class TicketSummaryResource extends JsonResource
             'destination_department' => new CatalogItemResource($this->destinationDepartment),
             'category' => new CatalogItemResource($this->category),
             'assignee' => $this->assignee ? new CatalogItemResource($this->assignee) : null,
+            'assignee_ineligible' => $this->when($this->assignee_ineligible !== null, $this->assignee_ineligible),
             'created_at' => $this->created_at,
             'last_activity_at' => $this->visible_last_activity_at,
         ];

@@ -24,4 +24,4 @@ El PR documental #5 se integró por squash en `091398c`. El bloque A de `feature
 
 Mantener el reparto ADMIN / OWNER / APP / TEST. Antes de pruebas con escrituras, comprobar el rechazo TCP de TEST a desarrollo y verificar base, rol efectivo y login del writer de PHPUnit antes de los traits. Las migraciones que incorporen permisos de APP deben aplicarlos mediante SQL explícito versionado en el mismo flujo. Véanse `docs/DATABASE.md` y las reglas de autorización de `docs/DOMAIN_RULES.md`.
 
-Actualización tras el dashboard. PR #11 integrado en c4b8c4d. La rama feature/administration implementa el bloque administrativo. Consultar ADR-27, ADR-28 y el cierre en docs/DEVELOPMENT_LOG.md. La migración 14 en desarrollo requiere autorización expresa. El próximo bloque es revisar el diseño original y preparar Vue.
+El PR #11 se integró en c4b8c4d y el PR #12 de administración en e070aae. La migración 14 está activa en desarrollo. Consultar ADR-27, ADR-28 y la última entrada de docs/DEVELOPMENT_LOG.md. El seguimiento del indicador assignee_ineligible está en feature/ineligible-assignments. El próximo bloque es revisar el diseño original antes de implementar Vue.

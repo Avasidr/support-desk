@@ -48,6 +48,6 @@ La aplicación de ADR-08, ADR-17 y ADR-20 en Ticket Workflow aprovecha los permi
 
 ## Decisiones pendientes / puntos de revisión
 
-- Revisar el PR administrativo y autorizar por separado la migración incremental en desarrollo. Después, revisar el diseño original para Vue.
+- Administración revisada e integrada y migración 14 activa en desarrollo. Revisar la entrega del filtro de asignaciones no elegibles y el diseño original para Vue.
 - Conservar los tres lotes privados y los cinco volúmenes de verificación hasta que se acuerde su destino. La política de retención definitiva y la configuración de producción siguen pendientes.
 - Confirmar requisitos formales y calendario de Universae. Documentación técnica del repo no equivale a memoria final.
