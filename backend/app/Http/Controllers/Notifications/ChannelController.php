@@ -19,7 +19,7 @@ final class ChannelController extends Controller
         }
         abort_unless($request->user('web')?->is_active && $origin === config('ticket_delivery.frontend'), 403);
 
-        return PersonalChannel::name($request->user('web')->id, $request->session()->getId());
+        return PersonalChannel::name($request->user('web')->id, $request->session()->getId(), (int) $request->user('web')->session_version);
     }
 
     public function show(Request $request)

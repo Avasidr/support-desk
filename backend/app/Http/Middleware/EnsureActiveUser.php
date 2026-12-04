@@ -14,14 +14,15 @@ class EnsureActiveUser
         $user = $request->user();
         abort_unless($user, 401);
 
-        if (! $user->is_active) {
+        $revoked = $request->hasSession() && (int) $request->session()->get('account_version', 0) !== (int) $user->session_version;
+        if (! $user->is_active || $revoked) {
             if ($request->hasSession()) {
                 Auth::guard('web')->logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
             }
 
-            abort(403, 'Account is inactive.');
+            abort($revoked ? 401 : 403);
         }
 
         return $next($request);

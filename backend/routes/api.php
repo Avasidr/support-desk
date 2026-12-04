@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Auth\SessionController;
+use App\Enums\AdminCatalog;
+use App\Http\Controllers\Admin\CatalogController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Notifications\ChannelController;
 use App\Http\Controllers\Notifications\NotificationController;
@@ -24,6 +26,17 @@ Route::prefix('auth')->group(function () {
         Route::post('logout', [SessionController::class, 'logout']);
     });
 });
+
+Route::middleware(['auth:sanctum', RequireSpaSession::class, EnsureActiveUser::class])
+    ->prefix('admin/{catalog}')->whereIn('catalog', array_column(AdminCatalog::cases(), 'value'))
+    ->middleware(['can:administer', 'cache.headers:private;no_store'])->group(function () {
+        Route::get('/', [CatalogController::class, 'index']);
+        Route::get('{id}', [CatalogController::class, 'show'])->whereNumber('id');
+        Route::post('/', [CatalogController::class, 'save']);
+        Route::patch('{id}', [CatalogController::class, 'save'])->whereNumber('id');
+        Route::post('{id}/password', [CatalogController::class, 'save'])->whereNumber('id')
+            ->where('catalog', 'users')->middleware('throttle:10,1')->name('admin.password');
+    });
 
 Route::middleware(['auth:sanctum', RequireSpaSession::class, EnsureActiveUser::class])
     ->group(function () {

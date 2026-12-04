@@ -7,6 +7,7 @@ use App\Http\Requests\Notifications\ListNotificationsRequest;
 use App\Http\Requests\Tickets\TicketRequest;
 use App\Http\Resources\TicketNotificationResource;
 use App\Jobs\RefreshTicketWorkspace;
+use App\Services\Authorization\DomainLocks;
 use App\Services\Notifications\TicketDelivery;
 use App\Services\Notifications\TicketInbox;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +37,12 @@ final class NotificationController extends Controller
     public function read(TicketRequest $request, ?string $notification = null)
     {
         DB::transaction(function () use ($request, $notification) {
-            $query = $this->inbox->visible($request->user());
+            $actor = $request->user();
+            DomainLocks::users([$actor->id]);
+            $current = $actor->fresh();
+            abort_unless($current->is_active && (int) $current->session_version === (int) $actor->session_version, 401);
+            DomainLocks::departments($current->supportMemberships()->where('is_active', true)->pluck('department_id')->all());
+            $query = $this->inbox->visible($current);
             if ($notification !== null) {
                 $query->whereKey($notification);
             }

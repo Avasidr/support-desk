@@ -55,7 +55,29 @@ DECLARE
     privilege text;
     column_name name;
     expected boolean;
+    allowed_column boolean;
+    administration boolean := EXISTS (SELECT FROM public.migrations WHERE migration = '2026_12_04_000000_enable_administration');
 BEGIN
+    IF administration THEN
+        FOREACH privilege IN ARRAY ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN'] LOOP
+            IF has_table_privilege('support_desk_app','public.administrative_operations',privilege) THEN
+                RAISE EXCEPTION 'Unexpected administrative audit privilege: %', privilege;
+            END IF;
+            IF privilege IN ('SELECT','INSERT','UPDATE','REFERENCES') THEN
+                FOR column_name IN SELECT attname FROM pg_attribute WHERE attrelid = 'public.administrative_operations'::regclass
+                    AND attnum > 0 AND NOT attisdropped LOOP
+                    IF has_column_privilege('support_desk_app','public.administrative_operations',column_name,privilege)
+                        <> (privilege = 'INSERT' AND column_name IN ('actor_id','resource','resource_id','operation','changes')) THEN
+                        RAISE EXCEPTION 'Unexpected administrative audit column privilege: % %', column_name, privilege;
+                    END IF;
+                END LOOP;
+            END IF;
+        END LOOP;
+        IF NOT has_sequence_privilege('support_desk_app','public.administrative_operations_id_seq','USAGE')
+            OR has_sequence_privilege('support_desk_app','public.administrative_operations_id_seq','SELECT, UPDATE') THEN
+            RAISE EXCEPTION 'Unexpected audit sequence privileges';
+        END IF;
+    END IF;
     FOR entry IN SELECT * FROM (VALUES
         ('departments','SELECT'), ('categories','SELECT'), ('department_support_memberships','SELECT'),
         ('users','SELECT'), ('tickets','SELECT INSERT UPDATE'),
@@ -73,9 +95,23 @@ BEGIN
             IF NOT expected AND privilege IN ('SELECT','INSERT','UPDATE','REFERENCES') THEN
                 FOR column_name IN SELECT attname FROM pg_attribute
                     WHERE attrelid = format('public.%I',entry.name)::regclass AND attnum > 0 AND NOT attisdropped LOOP
+                    allowed_column := entry.name = 'users' AND privilege = 'UPDATE'
+                           AND column_name IN ('password','remember_token','last_login_at','updated_at');
+                    IF administration AND privilege IN ('INSERT','UPDATE') THEN
+                        allowed_column := allowed_column OR CASE entry.name
+                            WHEN 'users' THEN column_name IN ('department_id','name','email','role','is_active')
+                                OR (privilege = 'INSERT' AND column_name IN ('password','created_at','updated_at'))
+                                OR (privilege = 'UPDATE' AND column_name IN ('email_verified_at','session_version'))
+                            WHEN 'categories' THEN column_name IN ('parent_id','code','name','default_priority','is_active','sort_order','updated_at')
+                                OR (privilege = 'INSERT' AND column_name IN ('department_id','created_at'))
+                            WHEN 'department_support_memberships' THEN column_name IN ('role','is_active','updated_at')
+                                OR (privilege = 'INSERT' AND column_name IN ('department_id','user_id','created_at'))
+                            WHEN 'departments' THEN column_name IN ('code','name','color','sort_order','is_active','accepts_tickets','updated_at')
+                                OR (privilege = 'INSERT' AND column_name = 'created_at')
+                            ELSE false END;
+                    END IF;
                     IF has_column_privilege('support_desk_app',format('public.%I',entry.name),column_name,privilege)
-                       <> (entry.name = 'users' AND privilege = 'UPDATE'
-                           AND column_name IN ('password','remember_token','last_login_at','updated_at')) THEN
+                       <> allowed_column THEN
                         RAISE EXCEPTION 'Unexpected column privilege: %.% %',entry.name,column_name,privilege;
                     END IF;
                 END LOOP;
@@ -85,8 +121,8 @@ BEGIN
     FOR entry IN SELECT * FROM (VALUES
         ('tickets_id_seq',true), ('ticket_messages_id_seq',true), ('ticket_activities_id_seq',true),
         ('ticket_attachments_id_seq',true), ('jobs_id_seq',true), ('failed_jobs_id_seq',true),
-        ('categories_id_seq',false), ('departments_id_seq',false), ('users_id_seq',false),
-        ('department_support_memberships_id_seq',false), ('migrations_id_seq',false)
+        ('categories_id_seq',administration), ('departments_id_seq',administration), ('users_id_seq',administration),
+        ('department_support_memberships_id_seq',administration), ('migrations_id_seq',false)
     ) AS baseline(name, allow_usage) LOOP
         FOREACH privilege IN ARRAY ARRAY['USAGE','SELECT','UPDATE'] LOOP
             IF has_sequence_privilege('support_desk_app',format('public.%I',entry.name),privilege)
