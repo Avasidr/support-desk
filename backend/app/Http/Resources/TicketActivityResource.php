@@ -12,6 +12,7 @@ class TicketActivityResource extends JsonResource
     public function toArray(Request $request): array
     {
         $fields = match ($this->type) {
+            Activity::ATTACHMENT_ADDED => ['attachment_id', 'message_id'],
             Activity::CREATED => ['status', 'priority'],
             Activity::ASSIGNED, Activity::UNASSIGNED => ['from', 'to', 'user_id'],
             Activity::CLOSED => ['from', 'to', 'resolution'],

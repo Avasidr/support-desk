@@ -5,6 +5,7 @@ namespace App\Enums;
 enum TicketActivityType: string
 {
     case CREATED = 'CREATED';
+    case ATTACHMENT_ADDED = 'ATTACHMENT_ADDED';
     case STATUS_CHANGED = 'STATUS_CHANGED';
     case ASSIGNED = 'ASSIGNED';
     case UNASSIGNED = 'UNASSIGNED';

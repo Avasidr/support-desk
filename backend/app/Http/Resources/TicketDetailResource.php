@@ -23,12 +23,15 @@ class TicketDetailResource extends TicketSummaryResource
 
         return parent::toArray($request) + [
             'description' => $this->description,
+            'visible_attachments_count' => app(TicketAccess::class)->visibleAttachments($actor, $ticket)->count(),
             'first_response_at' => $this->first_response_at,
             'resolution' => $this->resolution,
             'closed_at' => $this->closed_at,
             'closed_by' => $this->closedBy ? new CatalogItemResource($this->closedBy) : null,
             'actions' => [
                 'comment' => $open && $participate,
+                'attach' => $open && $actor->can('attach', $ticket),
+                'attach_internal' => $open && $actor->can('attachInternal', $ticket),
                 'add_internal_note' => $open && $manage,
                 'claim' => $claim,
                 'assign' => $open && $supervise,

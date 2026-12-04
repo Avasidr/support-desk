@@ -18,6 +18,8 @@ final class TicketTimelineController
     public function messages(TicketPageRequest $request, Ticket $ticket, TicketAccess $access): AnonymousResourceCollection
     {
         $page = $access->visibleMessages($request->user(), $ticket)->with('author:id,name')
+            ->addSelect(['attachments_count' => $access->visibleAttachments($request->user(), $ticket)
+                ->whereColumn('ticket_attachments.message_id', 'ticket_messages.id')->selectRaw('count(*)')])
             ->orderBy('created_at')->orderBy('id')->paginate($request->integer('per_page', 25))->appends($request->validated());
 
         return TicketMessageResource::collection($page);

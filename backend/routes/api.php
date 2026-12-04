@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\SessionController;
+use App\Http\Controllers\Tickets\TicketAttachmentController;
 use App\Http\Controllers\Tickets\TicketController;
 use App\Http\Controllers\Tickets\TicketOptionsController;
 use App\Http\Controllers\Tickets\TicketTimelineController;
@@ -35,6 +36,9 @@ Route::middleware(['auth:sanctum', RequireSpaSession::class, EnsureActiveUser::c
             Route::get('messages', [TicketTimelineController::class, 'messages'])->name('messages.index');
             Route::post('messages', [TicketTimelineController::class, 'store'])->can('comment', 'ticket')->name('messages.store');
             Route::get('activities', [TicketTimelineController::class, 'activities'])->name('activities.index');
+            Route::get('attachments', [TicketAttachmentController::class, 'index'])->name('attachments.index');
+            Route::post('attachments', [TicketAttachmentController::class, 'store'])->middleware('throttle:attachment-uploads')->can('attach', 'ticket')->name('attachments.store');
+            Route::get('attachments/{attachment}/download', [TicketAttachmentController::class, 'download'])->whereUuid('attachment')->name('attachments.download');
             Route::post('claim', [TicketWorkflowController::class, 'claim'])->can('claim', 'ticket')->name('claim');
             Route::patch('assignment', [TicketWorkflowController::class, 'assign'])->can('assign', 'ticket')->name('assign');
             Route::delete('assignment', [TicketWorkflowController::class, 'unassign'])->can('assign', 'ticket')->name('unassign');

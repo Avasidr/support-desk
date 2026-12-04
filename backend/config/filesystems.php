@@ -30,6 +30,16 @@ return [
 
     'disks' => [
 
+        'attachments' => [
+            'driver' => 'local',
+            'root' => env('ATTACHMENTS_ROOT', storage_path('app/attachments')),
+            'lazy_root_creation' => true,
+            'visibility' => 'private',
+            'directory_visibility' => 'private',
+            'serve' => false,
+            'throw' => true,
+        ],
+
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
