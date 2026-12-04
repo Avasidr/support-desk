@@ -210,3 +210,35 @@ La suscripción requiere la sesión web activa y el origen de la SPA. El endpoin
 **Integración prevista con Vue y Echo.** Tras el login, obtener el nombre y suscribirse con `Echo.private(channel).listen('.desk.refresh', handler)`. Configurar el broadcaster `reverb`, la clave pública, host y puerto del WebSocket, y un autorizador que haga POST a `/api/broadcasting/auth` con el cliente HTTP de la SPA (`withCredentials`, `withXSRFToken`). El punto inicial es `/sanctum/csrf-cookie`. La firma se solicita de nuevo al reconectar. El secreto de firma y el identificador de sesión sin derivar permanecen en el servidor.
 
 El evento contiene únicamente `{"scope":"workspace"}` o `{"scope":"inbox"}`. Para `inbox`, invalidar bandeja y contador. Para `workspace`, retirar de pantalla el detalle cacheado e invalidar además listados, detalle abierto, conversación, historial, opciones y adjuntos. Agrupar ráfagas y volver a obtener los datos autorizados. Al entrar o reconectar, suscribirse antes de la carga inicial y repetir el refresco si llega una señal durante esa carga. Al recuperar el foco o tras una desconexión, volver a consultar aunque no llegue ningún evento. Ante 404 purgar el ticket, ante 401/403 de sesión cerrar el canal y limpiar la caché privada. Las pestañas con la misma cookie comparten canal. Otro login del mismo usuario tiene canal propio. La pestaña que inició la operación también puede recibir el refresco. Un cierre de sesión puede comunicarse mediante `BroadcastChannel` entre pestañas de esa sesión para desconectar Echo, cancelar lecturas en curso y vaciar su caché. Un 403 específico de una operación requiere actualizar permisos y acciones disponibles. Evitar conservar en almacenamiento persistente las respuestas privadas.
+
+## Dashboard y estadísticas
+
+La sesión Sanctum activa puede consultar `GET /api/dashboard/{scope}/summary` y `GET /api/dashboard/{scope}/history`. Ambos devuelven un objeto `data` y cabecera `Cache-Control: private, no-store`. Un GET lleva sus filtros en la URL y el cuerpo vacío.
+
+| `scope` | Cartera de tickets |
+|---|---|
+| `personal` | Tickets del solicitante autenticado, también para técnicos y ADMIN |
+| `department` | Destinos con membresía y departamento activos. LEAD ve la cartera del destino y AGENT sus asignados y los libres. ADMIN con membresías puede consultar los destinos de esas membresías |
+| `global` | ADMIN activo, incluidos destinos inactivos |
+
+Filtros opcionales e independientes: `department_id` (entero positivo, destino actual), `from` y `to` (fechas UTC `YYYY-MM-DD`, inclusivas). Omitir un extremo deja el intervalo abierto por ese lado. La consulta sin fechas abarca todas las fechas disponibles. Un destino ajeno o inexistente produce el mismo conjunto vacío dentro de un alcance autorizado. Respuestas de error: 401 sin autenticación, 403 para cuenta inactiva o alcance sin permiso, 404 por ruta o alcance desconocidos y 422 por filtros no admitidos, fecha inválida o intervalo invertido.
+
+**Resumen.** `GET /api/dashboard/department/summary?department_id=2&from=2026-03-01&to=2026-03-31` selecciona tickets creados en marzo que hoy pertenecen a la cartera. Devuelve su situación actual. `as_of` es el instante UTC de cálculo de las edades.
+
+| Campos | Forma y significado |
+|---|---|
+| `total`, `open`, `pending`, `closed` | Enteros. Las tres últimas cantidades suman el total |
+| `assigned`, `unassigned` | Enteros. Partición del total por responsable vigente, incluidos los cerrados |
+| `by_status`, `by_priority` | Objetos que mapean cada valor del enum a su recuento, incluidos los ceros |
+| `by_department`, `by_category` | Arrays de `{id,name,count}` para grupos representados, ordenados por ID ascendente |
+| `workload` | Mismo formato. Solo en `department` y `global`. Cada técnico agrupa los tickets asignados que siguen sin cerrar |
+| `mean_first_response_seconds`, `first_response_samples` | Media en segundos y cantidad de tickets con un intervalo válido |
+| `mean_pending_age_seconds`, `oldest_pending_age_seconds`, `pending_age_samples` | Media, máximo y muestra de edad desde el alta de los tickets actualmente en espera |
+
+**Histórico.** `GET /api/dashboard/global/history?from=2026-03-01&to=2026-03-31` aplica el periodo a cada alta, cierre o reapertura. Un ticket creado en febrero puede contribuir con un cierre de marzo. Ejemplo de forma para un periodo sin sucesos:
+
+```json
+{"data":{"created":0,"closed":0,"reopened":0,"reopened_tickets":0,"resolution_samples":0,"mean_resolution_seconds":null,"days":[]}}
+```
+
+`days` contiene objetos `{date,created,closed,reopened}` en orden ascendente de día UTC. Vue puede completar con ceros los días omitidos al dibujar un intervalo. `reopened` cuenta hechos y `reopened_tickets` cuenta tickets distintos en todo el intervalo. Una media sin muestra es `null`; el valor numérico cero representa un intervalo medido de cero segundos. Cada endpoint obtiene su propia instantánea. Una modificación entre las dos peticiones puede cambiar la cartera. Incluir alcance y filtros en la clave de caché del cliente, invalidar ante `workspace` y retirar los resultados al cambiar de identidad o perder el acceso. [Fórmulas y límites de atribución](DOMAIN_RULES.md#poblaciones-y-cálculo-de-métricas)

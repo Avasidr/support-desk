@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\UserRole;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Authorization\TicketAccess;
@@ -11,6 +12,17 @@ class TicketPolicy
     public function __construct(private TicketAccess $access) {}
 
     public function viewAny(User $user): bool { return $user->is_active; }
+
+    public function viewDashboard(User $user, string $scope): bool
+    {
+        return $user->is_active && match ($scope) {
+            'personal' => true,
+            'department' => $user->supportMemberships()->activeInActiveDepartment()->exists(),
+            'global' => $user->role === UserRole::ADMIN,
+            default => false,
+        };
+    }
+
     public function create(User $user): bool { return $user->is_active && $user->department_id !== null; }
     public function view(User $user, Ticket $ticket): bool { return $this->access->canView($user, $ticket); }
     public function comment(User $user, Ticket $ticket): bool { return $this->access->canComment($user, $ticket); }
