@@ -14,6 +14,7 @@ abstract class TestCase extends BaseTestCase
 
         // This hook precedes Laravel's parallel callbacks and database traits.
         $config = $this->app['config'];
+        $config->set('filesystems.disks.attachments.root', storage_path('framework/testing/disks/attachments'));
         if (! $this->app->environment('testing') || $this->app->configurationIsCached()
             || $this->app->make(ParallelTesting::class)->token()
             || $config->get('database.default') !== 'pgsql'

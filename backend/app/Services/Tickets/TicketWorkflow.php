@@ -13,12 +13,14 @@ use App\Models\Category;
 use App\Models\Department;
 use App\Models\Ticket;
 use App\Models\TicketActivity;
+use App\Models\TicketAttachment;
 use App\Models\TicketMessage;
 use App\Models\User;
 use App\Services\Authorization\TicketAccess;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /** Shared transactional implementation. Actions expose individual use cases. */
@@ -51,7 +53,10 @@ final class TicketWorkflow
         $entry->forceFill([
             'ticket_id' => $ticket->id, 'actor_id' => $actor->id,
             'type' => $type, 'visibility' => $visibility, 'metadata' => $metadata,
-        ])->save();
+        ]);
+        if (! $entry->save()) {
+            throw new \RuntimeException('Activity write was cancelled.');
+        }
     }
 
     private function message(Ticket $ticket, User $actor, string $body, MessageType $type): TicketMessage
@@ -68,7 +73,9 @@ final class TicketWorkflow
     private function persist(Ticket $ticket): void
     {
         $ticket->last_activity_at = now();
-        $ticket->save();
+        if (! $ticket->save()) {
+            throw new \RuntimeException('Ticket write was cancelled.');
+        }
     }
 
     private function status(Ticket $ticket, User $actor, Status $next): void
@@ -188,6 +195,37 @@ final class TicketWorkflow
 
             return $ticket;
         }, 3);
+    }
+
+    public function registerAttachment(User $actor, Ticket $ticket, ContentVisibility $visibility, ?int $messageId, array $metadata): TicketAttachment
+    {
+        $ability = $visibility === ContentVisibility::SUPPORT ? 'attachInternal' : 'attach';
+
+        return $this->mutate($actor, $ticket, $ability, function (Ticket $current, User $actor) use ($visibility, $messageId, $metadata) {
+            DB::selectOne('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$metadata['storage_path']], false);
+            if ($messageId !== null) {
+                $message = $this->access->visibleMessages($actor, $current)->findOrFail($messageId);
+                if ($message->type === MessageType::INTERNAL) {
+                    Gate::forUser($actor)->authorize('attachInternal', $current);
+                    $visibility = ContentVisibility::SUPPORT;
+                }
+            }
+            $attachment = new TicketAttachment;
+            $attachment->forceFill([
+                'public_id' => (string) Str::uuid(),
+                'ticket_id' => $current->id, 'uploaded_by_id' => $actor->id,
+                'message_id' => $messageId, 'visibility' => $visibility,
+            ] + $metadata);
+            if (! $attachment->save()) {
+                throw new \RuntimeException('Attachment write was cancelled.');
+            }
+            $this->activity($current, $actor, Activity::ATTACHMENT_ADDED, [
+                'attachment_id' => $attachment->public_id, 'message_id' => $messageId,
+            ], $visibility);
+            $this->persist($current);
+
+            return $attachment;
+        });
     }
 
     public function claim(User $actor, Ticket $ticket): Ticket

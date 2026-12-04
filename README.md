@@ -9,12 +9,17 @@ Plataforma de soporte interno por departamentos y proyecto final del grado de De
 - Autorización mediante Policies y `TicketAccess`. La consulta distingue solicitante, lectores y soporte departamental, y filtra contenido interno y adjuntos según permisos.
 - Datos ficticios con 54 tickets en seis estados y 12 usuarios. PostgreSQL separa administración, migraciones, aplicación y testing.
 - Once Actions gestionan el ciclo de vida del ticket y su historial en transacciones. El PR #7 integró el workflow en `60f596a`.
+- API REST de tickets integrada en `ce49768`. La rama de adjuntos añade subida multipart, consulta paginada, descarga privada y reconciliación de almacenamiento. [Contrato HTTP](docs/API.md)
+
+## Arranque del backend
+
+Desde `backend`, ejecutar `php scripts/serve.php` para servir la API en `127.0.0.1:8000` con el perfil PHP de Support Desk. `composer run dev` utiliza ese mismo perfil. El entorno de desarrollo ya tiene aplicadas las dos migraciones de adjuntos con OWNER.
+
+Antes de activar adjuntos en una instalación, aplicar las dos migraciones posteriores al baseline de ADR-21 y preparar el volumen privado y los límites HTTP/PHP. [Configuración y recuperación](docs/ARCHITECTURE.md#almacenamiento-privado-y-recuperación)
 
 ## Próximas fases
 
-La API REST está validada en `feature/ticket-api`. Expone 23 rutas de tickets y catálogos con sesión SPA. La suite local pasó 77 pruebas con 931 aserciones. El siguiente bloque funcional del roadmap son los adjuntos privados, tras integrar la API. [Contrato HTTP](docs/API.md)
-
-El alcance posterior incluye adjuntos privados, notificaciones persistentes, correo asíncrono, canales privados con Reverb y dashboard de métricas. La SPA prevista utiliza Vue 3, TypeScript, Vite, Tailwind, Pinia, TanStack Query y Vue Router. Vitest, Playwright, la dockerización completa, CI/CD con GitHub Actions y Dependabot forman parte del roadmap.
+El alcance posterior incluye notificaciones persistentes, correo asíncrono, canales privados con Reverb y dashboard de métricas. La SPA prevista utiliza Vue 3, TypeScript, Vite, Tailwind, Pinia, TanStack Query y Vue Router. Vitest, Playwright, la dockerización completa, CI/CD con GitHub Actions y Dependabot forman parte del roadmap.
 
 ## Configuración de PostgreSQL
 

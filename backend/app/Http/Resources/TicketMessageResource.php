@@ -15,6 +15,7 @@ class TicketMessageResource extends JsonResource
             'type' => $this->type,
             'body' => $this->body,
             'created_at' => $this->created_at,
+            'visible_attachments_count' => (int) $this->attachments_count,
         ];
     }
 }

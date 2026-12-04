@@ -24,6 +24,7 @@
 | ADR-20 | Acceso histórico tras transferencia según permisos actuales | Los gestores del nuevo destino heredan la lectura de todo el historial. El equipo anterior pierde el acceso de soporte derivado del origen. Se conserva la visibilidad de cada elemento. Verificado en la rama de workflow |
 | ADR-21 | Cuatro roles PostgreSQL para administración, migraciones de desarrollo, aplicación y testing | Aplicados al volumen original. Privilegios efectivos y aislamiento comprobados tras la recreación. [Roles y alcance](DATABASE.md) |
 | ADR-22 | Contrato HTTP de tickets por caso de uso | Resolver el ULID sobre tickets visibles. Distinguir recurso oculto (404), operación denegada (403), conflicto de estado (409) y entrada inválida (422). Las mutaciones delegan en las Actions. Las creaciones devuelven 201 y los demás comandos 204. [Contrato y ejemplos](API.md) |
+| ADR-23 | Adjuntar con una operación multipart posterior por archivo | El ticket o mensaje sobrevive a una subida fallida. El disco privado permite descarga autorizada, compensación y reconciliación de solo lectura. El historial conserva la visibilidad efectiva. La autora y Auri aceptaron el diseño. El checksum persistente por archivo queda como mejora futura. [Diseño y recuperación](ARCHITECTURE.md#almacenamiento-privado-y-recuperación) |
 
 ## Aplicación de ADR-21 en el bloque A
 

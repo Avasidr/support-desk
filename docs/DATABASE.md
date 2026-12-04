@@ -1,6 +1,6 @@
 # PostgreSQL: esquema inicial
 
-Fuente definitiva: `backend/database/migrations/` (11 migrations numeradas 0001_01_01_000000 a 000010). Capturas del 14-09 y 28-11 confirman 17 tablas en PostgreSQL y migraciones ejecutadas. No editar migrations ya compartidas para cambios de esquema: crear nueva migration.
+Fuente definitiva: `backend/database/migrations/` (11 migraciones iniciales numeradas 0001_01_01_000000 a 000010 y dos migraciones posteriores para adjuntos). Capturas del 14-09 y 28-11 confirman 17 tablas en PostgreSQL y migraciones ejecutadas. No editar migrations ya compartidas para cambios de esquema: crear nueva migration.
 
 | Tabla | Campos y relaciones principales |
 |---|---|
@@ -11,10 +11,14 @@ Fuente definitiva: `backend/database/migrations/` (11 migrations numeradas 0001_
 | tickets | id bigint, public_id char(26) único ULID, requester_id, requester_department_id, destination_department_id, category_id, assigned_to_id nullable, subject, description, status, priority, visibility, resolution, first_response_at, last_activity_at, closed_at, closed_by_id, timestamps TZ |
 | ticket_messages | id, ticket_id, author_id, type PUBLIC/INTERNAL, body, created_at TZ; unique(id,ticket_id) |
 | ticket_activities | id, ticket_id, actor_id nullable, type, visibility PUBLIC/SUPPORT, metadata JSONB, created_at TZ |
-| ticket_attachments | id, ticket_id, message_id nullable, uploaded_by_id, visibility PUBLIC/SUPPORT, original_name, storage_path único, mime_type, size_bytes, created_at TZ; FK compuesta message/ticket |
+| ticket_attachments | id, public_id UUID único, ticket_id, message_id nullable, uploaded_by_id, visibility PUBLIC/SUPPORT, original_name, storage_path único, mime_type, size_bytes, created_at TZ; FK compuesta message/ticket |
 | notifications | UUID, type, notifiable_type/id, data text, read_at, timestamps TZ (Laravel nativo) |
 
 Infraestructura: cache, cache_locks, jobs, job_batches, failed_jobs, migrations, password_reset_tokens, sessions (8 adicionales). No tabla de tokens personales de Sanctum en diseño actual.
+
+La primera migración posterior amplía el CHECK del historial para `ATTACHMENT_ADDED`. Una reversión que invalidaría actividades existentes falla y conserva los datos. La segunda añade un UUID público único, con `gen_random_uuid()` como valor inicial para filas anteriores e inserciones SQL. La PK interna y la FK compuesta permanecen como base de las relaciones. El binario reside en el volumen privado.
+
+APP ya dispone de SELECT/INSERT en adjuntos e historial, USAGE en sus secuencias y UPDATE en tickets. La funcionalidad usa esas concesiones de ADR-21. Las dos migraciones se aplicaron en testing, en la instalación HTTP desechable y el 04-12-2026 en el volumen original de desarrollo mediante OWNER, en el lote 2. El diario documenta el respaldo restaurado, los permisos comprobados y la conservación de la demo.
 
 ## Invariantes
 - FK de ticket(category_id,destination_department_id) garantiza categoría del destino. FK de attachment(message_id,ticket_id) impide adjuntos cruzados. Restricciones CHECK para enums, orden no negativo, color válido, subject 3–180, descripción no vacía, cuerpo mensaje 1–10000, tamaño adjunto >0 y <=10485760 bytes (10 MiB), nombre no vacío.

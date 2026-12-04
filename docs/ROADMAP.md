@@ -15,8 +15,10 @@ Leyenda: [x] integrado o diseño base acordado; [ ] pendiente. No representa por
 - [x] Integrar el PR #7 de Ticket Workflow. Árbol del squash `60f596a` idéntico al de `d2ffe35`.
 - [x] Implementar y validar localmente la API REST de tickets y catálogos. Pasaron 77 pruebas con 931 aserciones y se recorrieron las 23 rutas con el rol APP en PostgreSQL desechable. [Contrato](API.md)
 - [x] Revisar el contrato con la autora y Auri y verificar el diff de entrega con las regresiones de visibilidad y validación.
-- [ ] Integrar el PR de `feature/ticket-api` después de su revisión en GitHub. El siguiente bloque funcional es la gestión privada de adjuntos.
-- [ ] Adjuntos: subida validada (tamaño, MIME/extensiones permitidas, nombre seguro), almacenamiento privado, descarga autorizada, asociación correcta ticket/mensaje, limpieza ante errores y tests.
+- [x] Integrar el PR #8. Árbol del squash `ce49768` idéntico al de `47cabe1`.
+- [x] Implementar y validar localmente la gestión privada de adjuntos. Contrato, compensación, reconciliación y prueba HTTP con APP documentados.
+- [x] Revisar la entrega de adjuntos con la autora y Auri y activarla en desarrollo con un respaldo verificado. La suite definitiva pasó 112 pruebas con 1092 aserciones.
+- [ ] Integrar el PR de adjuntos tras la revisión en GitHub. Próximo bloque coordinado: notificaciones persistentes, correo asíncrono y eventos privados con Laravel Reverb.
 - [ ] Notificaciones persistentes y correo asíncrono: reglas destinatarios, preferencias si se acuerdan, leídas/no leídas, colas y retry, no filtrar contenido. Correo local gratuito (p. ej. Mailpit como propuesta).
 - [ ] Reverb: eventos tras commit, canales privados y autorización/revocación, cliente Vue, reconexión/invalidation, tests. No sustituirlo por polling como solución final sin acuerdo.
 - [ ] Dashboard: totales/estados/prioridades, filtros por fechas y departamentos, tiempos de primera respuesta y resolución, series temporales. Precisar métricas (reaperturas, zonas horarias, denominadores) y probar acceso.

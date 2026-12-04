@@ -156,7 +156,7 @@ En ese clúster nuevo seguir los pasos 4–8: psql como admin crea roles y bases
 En una instalación vacía con migraciones posteriores, desde `backend` seleccionar primero los once archivos originales para la conexión OWNER. El patrón cubre los identificadores `000000` a `000010`.
 
 ```powershell
-$baseline = @(Get-ChildItem database/migrations -File | Where-Object Name -Match '^0001_01_01_0000(0[0-9]|10)_.*\.php | Sort-Object Name)
+$baseline = @(Get-ChildItem database/migrations -File | Where-Object Name -Match '^0001_01_01_0000(0[0-9]|10)_.*\.php$' | Sort-Object Name)
 if ($baseline.Count -ne 11) { throw 'Expected the eleven baseline migrations' }
 $paths = @($baseline | ForEach-Object { '--path=database/migrations/' + $_.Name })
 php artisan migrate --env=migration @paths
