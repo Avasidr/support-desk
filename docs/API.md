@@ -269,3 +269,9 @@ Los roles admitidos son USER/ADMIN y AGENT/LEAD. La prioridad opcional acepta LO
 Los errores usan 401 para sesión ausente o revocada, 403 para acceso denegado, 404 para recurso ausente, 405 para DELETE, 409 para la pérdida del último ADMIN activo y 422 con `errors` para referencias, ciclos, duplicados o campos inválidos. En escrituras, 400 indica JSON malformado y 415 un cuerpo con formato incompatible. El control CSRF puede responder 419. Las respuestas de lectura administrativa llevan `private, no-store`.
 
 Vue debe tratar `desk.refresh` con `scope=workspace` como una indicación de volver a consultar identidad, permisos, catálogos y datos visibles. Un 401 requiere iniciar sesión. Revalidar también al recuperar foco, reconectar o abrir un selector, incluso si el socket anterior sigue abierto. El servidor aplica la autorización en cada petición.
+
+## Seguimiento de responsables no elegibles
+
+GET /api/tickets y GET /api/tickets/{public_id} incluyen el booleano `assignee_ineligible` cuando el actor puede supervisar ese ticket. Es verdadero cuando el estado es distinto de CLOSED, existe responsable y este ha perdido la elegibilidad en el destino actual por baja de cuenta, membresía o departamento. En tickets cerrados, sin asignar o con responsable elegible vale false. El campo se omite para los demás lectores, incluso cuando pueden consultar el ticket por otra vía. Vue debe distinguir campo ausente de valor false.
+
+`GET /api/tickets?assignee_ineligible=1` devuelve exclusivamente los casos verdaderos, con los filtros y la paginación habituales. Un ADMIN activo consulta todos los destinos, incluidos los inactivos. Un LEAD activo solo consulta destinos activos donde mantiene esa membresía. Un usuario sin supervisión recibe 403. Para desactivar el filtro, omitirlo; 0 devuelve 422. Los totales y las páginas se calculan sobre el ámbito autorizado. La reactivación actualiza el indicador en la siguiente lectura.

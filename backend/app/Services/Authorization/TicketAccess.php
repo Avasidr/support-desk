@@ -39,10 +39,23 @@ class TicketAccess
 
     public function canSupervise(User $user, Ticket $ticket): bool
     {
-        return $user->is_active && $user->id !== null && ($this->isAdmin($user)
-            || Ticket::query()->whereKey($ticket->getKey())
-                ->whereIn('destination_department_id', $this->memberships($user, SupportRole::LEAD)->select('department_id'))
-                ->exists());
+        return $this->supervisedTickets($user)->whereKey($ticket->getKey())->exists();
+    }
+
+    public function canFilterAssignments(User $user): bool
+    {
+        return $user->is_active && ($this->isAdmin($user) || $this->memberships($user, SupportRole::LEAD)->exists());
+    }
+
+    public function supervisedTickets(User $user): Builder
+    {
+        $query = Ticket::query();
+        if (! $user->is_active || $user->id === null) {
+            return $query->whereRaw('false');
+        }
+
+        return $this->isAdmin($user) ? $query : $query->whereIn('destination_department_id',
+            $this->memberships($user, SupportRole::LEAD)->select('department_id'));
     }
 
     public function canManage(User $user, Ticket $ticket): bool

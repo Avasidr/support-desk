@@ -23,6 +23,8 @@ final class TicketListing
     private function summary(User $actor, array $columns): Builder
     {
         $managed = $this->access->manageableTickets($actor)->select('tickets.id');
+        $supervised = $this->access->supervisedTickets($actor)->select('tickets.id');
+        $ineligible = $this->ineligibleAssignments()->select('tickets.id');
 
         // A support-only note must not move a reader's ticket up the list.
         return $this->access->visibleTickets($actor)->select($columns)->selectRaw("
@@ -31,7 +33,16 @@ final class TicketListing
                 (SELECT max(m.created_at) FROM ticket_messages m WHERE m.ticket_id = tickets.id AND m.type = 'PUBLIC'),
                 (SELECT max(a.created_at) FROM ticket_activities a WHERE a.ticket_id = tickets.id AND a.visibility = 'PUBLIC')
             ) END AS visible_last_activity_at", $managed->getBindings())
-            ->withCasts(['visible_last_activity_at' => 'datetime'])->with(self::SUMMARY_RELATIONS);
+            ->selectRaw("CASE WHEN tickets.id IN ({$supervised->toSql()}) THEN tickets.id IN ({$ineligible->toSql()}) END AS assignee_ineligible",
+                [...$supervised->getBindings(), ...$ineligible->getBindings()])
+            ->withCasts(['visible_last_activity_at' => 'datetime', 'assignee_ineligible' => 'boolean'])->with(self::SUMMARY_RELATIONS);
+    }
+
+    private function ineligibleAssignments(): Builder
+    {
+        return Ticket::query()->where('status', '<>', 'CLOSED')->whereNotNull('assigned_to_id')
+            ->whereNotExists(User::eligibleForAssignment(DB::raw('tickets.destination_department_id'))
+                ->whereColumn('users.id', 'tickets.assigned_to_id')->selectRaw('1')->toBase());
     }
 
     public function detail(User $actor, Ticket $ticket): Ticket
@@ -46,6 +57,11 @@ final class TicketListing
             'category_id', 'assigned_to_id', 'created_at']);
         if ($filters['manageable'] ?? false) {
             $this->access->manageableTickets($actor, $query);
+        }
+        if (isset($filters['assignee_ineligible'])) {
+            abort_unless($this->access->canFilterAssignments($actor), 403);
+            $query->whereIn('tickets.id', $this->access->supervisedTickets($actor)->select('tickets.id'))
+                ->whereIn('tickets.id', $this->ineligibleAssignments()->select('tickets.id'));
         }
         foreach (['status', 'priority', 'visibility', 'requester_department_id', 'destination_department_id',
             'requester_id', 'assigned_to_id', 'category_id'] as $field) {

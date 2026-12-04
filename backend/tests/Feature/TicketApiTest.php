@@ -56,6 +56,39 @@ final class TicketApiTest extends TestCase
         ]);
     }
 
+    public function test_ineligible_assignee_is_calculated_and_filtered_only_within_supervised_destinations(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $ticket = $this->ticket(['assigned_to_id' => $this->agent->id]);
+        $detail = '/api/tickets/'.$ticket->public_id;
+        $filter = '/api/tickets?assignee_ineligible=1';
+        $this->ticket();
+        $this->ticket(['assigned_to_id' => $this->agent->id, 'status' => 'CLOSED', 'closed_at' => now(),
+            'closed_by_id' => $this->lead->id, 'resolution' => 'Completed']);
+        Ticket::factory()->create(['assigned_to_id' => $this->agent->id, 'visibility' => 'ORGANIZATION']);
+        $this->actingAs($this->lead)->get($detail)->assertJsonPath('data.assignee_ineligible', false);
+        $membership = $this->agent->supportMemberships()->sole();
+        foreach ([$membership, $this->agent, $this->destination] as $entity) {
+            $entity->forceFill(['is_active' => false])->save();
+            $this->actingAs($admin)->get($detail)->assertJsonPath('data.assignee_ineligible', true);
+            $this->get($filter)->assertOk()->assertJsonPath('meta.total', 2);
+            $this->actingAs($this->lead);
+            if ($entity === $this->destination) {
+                $this->get($filter)->assertForbidden();
+            } else {
+                $this->get($filter)->assertOk()->assertJsonPath('meta.total', 1)
+                    ->assertJsonPath('data.0.public_id', $ticket->public_id)->assertJsonPath('data.0.assignee_ineligible', true);
+            }
+            $entity->forceFill(['is_active' => true])->save();
+            $this->actingAs($admin)->get($detail)->assertJsonPath('data.assignee_ineligible', false);
+        }
+        foreach ([$this->agent, $this->requester] as $reader) {
+            $this->actingAs($reader)->get($filter)->assertForbidden();
+            $this->get($detail)->assertOk()->assertJsonMissingPath('data.assignee_ineligible');
+            $this->get('/api/tickets?assigned_to_id='.$this->agent->id)->assertOk()->assertJsonMissingPath('data.0.assignee_ineligible');
+        }
+    }
+
     public function test_session_and_public_binding_conceal_private_resources(): void
     {
         $ticket = $this->ticket();

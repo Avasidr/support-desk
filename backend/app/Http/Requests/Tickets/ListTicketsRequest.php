@@ -26,6 +26,7 @@ final class ListTicketsRequest extends TicketPageRequest
             'assigned_to_id' => $id,
             'category_id' => $id,
             'assigned' => ['sometimes', 'boolean'],
+            'assignee_ineligible' => ['sometimes', 'required', 'in:1'],
             'mine' => ['sometimes', 'boolean'],
             'manageable' => ['sometimes', 'boolean'],
             'created_from' => $date,
