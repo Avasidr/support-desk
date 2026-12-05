@@ -46,8 +46,12 @@ La aplicación de ADR-08, ADR-17 y ADR-20 en Ticket Workflow aprovecha los permi
 
 **ADR-28 · Consistencia entre catálogos y tickets.** Usar claves transaccionales compartidas o exclusivas por usuario y departamento, más una clave para el conjunto de administradores activos. Conservar el bloqueo previo de la fila del ticket. Comprobar la elegibilidad después de adquirir las claves y serializar cambios de jerarquía dentro de su departamento. [Orden y alcance](ARCHITECTURE.md#coordinación-con-administración)
 
+**ADR-29 · Sesión y lecturas privadas en la SPA.** Pinia conserva la identidad y las preferencias de interfaz. TanStack Query mantiene las consultas en memoria con claves de alcance, recurso, filtros y página. El cambio de sesión cancela y vacía las consultas e invalida las respuestas HTTP de la generación anterior. Las señales Echo invalidan lecturas y Laravel vuelve a autorizar cada petición. La única preferencia persistida en el navegador es el tema. Las escrituras requieren confirmación del servidor y no se reenvían automáticamente.
+
+**ADR-30 · Diseño visual independiente.** Tema inicial Slate e Índigo con variables CSS de superficies, texto, foco y estados semánticos. La preferencia del sistema se sigue mediante `matchMedia`. Se mantienen tablas nativas y diálogos modales, con navegación compacta en móvil. Lucide usa ISC y Chart.js usa MIT. Se importan iconos concretos y la gráfica histórica se carga bajo demanda. La identidad se revisará en el navegador con Auri. [Guía de la SPA](FRONTEND.md)
+
 ## Decisiones pendientes / puntos de revisión
 
-- Administración revisada e integrada y migración 14 activa en desarrollo. Revisar la entrega del filtro de asignaciones no elegibles y el diseño original para Vue.
+- Revisar con Auri la identidad visual provisional y los recorridos de trabajo de la SPA.
 - Conservar los tres lotes privados y los cinco volúmenes de verificación hasta que se acuerde su destino. La política de retención definitiva y la configuración de producción siguen pendientes.
 - Confirmar requisitos formales y calendario de Universae. Documentación técnica del repo no equivale a memoria final.

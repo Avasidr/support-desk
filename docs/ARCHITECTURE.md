@@ -1,15 +1,15 @@
 # Arquitectura
 
-El monorepo contiene el backend modular Laravel y la configuración de PostgreSQL en `compose.yaml`. El repositorio incluye los scripts de aprovisionamiento en `docker/postgres/` y un Compose alternativo. El `package.json` de `backend/` corresponde a los assets de Laravel. La SPA Vue y la automatización de CI están pendientes.
+El monorepo contiene el backend modular Laravel y la configuración de PostgreSQL en `compose.yaml`. Los scripts de aprovisionamiento viven en `docker/postgres/`. El `package.json` de `backend/` corresponde a los assets de Laravel. La SPA Vue tiene su propio `package.json` y lockfile en `frontend/`. [Arquitectura de la SPA](FRONTEND.md)
 
 | Área | Stack | Estado al traspaso |
 |---|---|---|
 | Backend | PHP 8.4.25, Laravel 13.44.1, Composer 2.10.3 | PHP CLI y versión bloqueada de Laravel contrastados en la auditoría. Composer consta en el traspaso histórico |
-| Auth | Sanctum 4.5.0, sesiones, CSRF, CORS | Backend probado, navegador pendiente |
+| Auth | Sanctum 4.5.0, sesiones, CSRF, CORS | Verificado con cookies y encabezado CSRF en Edge y en la suite Laravel |
 | BD | PostgreSQL 17.11, Docker Compose | Clúster local endurecido, puerto en loopback y volumen original verificados |
-| Frontend | Vue 3, TypeScript, Vite, Tailwind, Pinia, TanStack Query, Vue Router | Planificado; verificar versiones reales al iniciar |
-| Pruebas | PHPUnit 12.5.35, Vitest y Playwright previstos | Suite del dashboard de 148 pruebas y 1312 aserciones. HTTP y WebSocket probados con procesos independientes. Navegador y frontend pendientes |
-| Tiempo real | Laravel Reverb 1.14.0, Echo previsto | Backend verificado con sesiones Sanctum y WebSockets reales. La integración Vue está pendiente |
+| Frontend | Vue 3, TypeScript, Vite, Tailwind, Pinia, TanStack Query, Vue Router | Implementado en `feature/frontend`. Las versiones exactas figuran en la guía del frontend |
+| Pruebas | PHPUnit 12.5.35, Vitest 5.1.2 y Playwright 1.65.2 | Laravel 157 pruebas y 1412 aserciones. El ensayo de frontend usa PostgreSQL aislado, APP, Edge y Reverb |
+| Tiempo real | Laravel Reverb 1.14.0, Echo y Pusher JS | Canal privado por sesión e invalidaciones de la SPA |
 | Infra | Docker/Compose, GitHub Actions y Dependabot | PostgreSQL en Docker y perfil local de Mailpit. CI y despliegue pendientes |
 
 ## Flujo backend

@@ -1,11 +1,16 @@
 [CmdletBinding()]
-param([ValidateSet('start','status','stop','restart')][string]$Action = 'status')
+param(
+    [ValidateSet('start','status','stop','restart')][string]$Action = 'status',
+    [switch]$Frontend
+)
 
 $ErrorActionPreference = 'Stop'
 $backend = Join-Path $PSScriptRoot 'backend'
 $artisan = Join-Path $backend 'artisan'
 $worker = Join-Path $backend 'scripts\local-delivery.php'
 $router = Join-Path $backend 'vendor\laravel\framework\src\Illuminate\Foundation\resources\server.php'
+$spa = Join-Path $PSScriptRoot 'frontend'
+$vite = Join-Path $spa 'node_modules\vite\bin\vite.js'
 $composeArgs = @('compose','-p','support-desk','-f',(Join-Path $PSScriptRoot 'compose.yaml'),'--profile','mail')
 $mutex = [Threading.Mutex]::new($false, 'Local\SupportDeskDevelopmentServices')
 
@@ -15,10 +20,12 @@ function Invoke-Compose([string[]]$Arguments) {
 }
 
 function Get-ServiceProcesses {
-    $items = @(Get-CimInstance Win32_Process -Filter "Name='php.exe'")
+    $items = @(Get-CimInstance Win32_Process -Filter "Name='php.exe' OR Name='node.exe'")
     foreach ($item in $items) {
         $command = ([string]$item.CommandLine).Trim().Replace('/', '\')
-        $service = if ($command -match ([regex]::Escape($router) + '"?$') -and $command -match ' -S 127\.0\.0\.1:8000 ') {
+        $service = if ($item.Name -eq 'node.exe' -and $command -match ([regex]::Escape($vite) + '"?$')) {
+            'frontend'
+        } elseif ($command -match ([regex]::Escape($router) + '"?$') -and $command -match ' -S 127\.0\.0\.1:8000 ') {
             'backend'
         } elseif ($command -match ([regex]::Escape($artisan) + '"? reverb:start$')) {
             'reverb'
@@ -100,6 +107,22 @@ function Start-Services {
     if (@(Get-ServiceProcesses | Where-Object Service -eq 'worker').Count -ne 1) { throw 'Worker did not start. Run the preflight or worker in a terminal.' }
 }
 
+function Start-Frontend {
+    if (!(Test-Path -LiteralPath $vite -PathType Leaf)) { throw 'Run npm.cmd ci from frontend before starting the SPA.' }
+    $processes = @(Get-ServiceProcesses | Where-Object Service -eq 'frontend')
+    $listener = @(Get-NetTCPConnection -State Listen -LocalPort 5173 -ErrorAction SilentlyContinue)
+    if ($listener.Count -eq 1 -and $processes.Count -eq 1 -and
+        $listener[0].LocalAddress -eq '127.0.0.1' -and $listener[0].OwningProcess -eq $processes[0].Id) {
+        Wait-Health 5173 '/'
+        return
+    }
+    if ($listener.Count -or $processes.Count) { throw 'Port 5173 is occupied or another Vite process is starting.' }
+    $process = Start-Process -FilePath (Get-Command node.exe).Source -ArgumentList ('"' + $vite + '"') -WorkingDirectory $spa -WindowStyle Hidden -PassThru
+    Wait-Health 5173 '/'
+    $listener = Get-NetTCPConnection -State Listen -LocalPort 5173 -LocalAddress '127.0.0.1'
+    if ($listener.OwningProcess -ne $process.Id) { throw 'Port 5173 belongs to another process.' }
+}
+
 function Stop-Services {
     foreach ($item in @(Get-ServiceProcesses | Sort-Object Service -Descending)) {
         if ($item.Service -eq 'worker') {
@@ -122,7 +145,10 @@ Push-Location $PSScriptRoot
 try {
     if (!$mutex.WaitOne(0)) { throw 'Another service operation is in progress.' }
     if ($Action -in @('stop','restart')) { Stop-Services }
-    if ($Action -in @('start','restart')) { Start-Services }
+    if ($Action -in @('start','restart')) {
+        Start-Services
+        if ($Frontend) { Start-Frontend }
+    }
     Invoke-Compose @('ps','-a')
     Get-ServiceProcesses | Format-Table Service,Id,Created
 } finally {
