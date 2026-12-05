@@ -17,8 +17,8 @@ assert.equal(dirname(realpathSync(storage.path)), realpathSync(tmpdir()));
 const admin = token(), owner = token(), app = token(), password = token();
 const children = [], containers = [], sockets = [];
 const origin = 'http://127.0.0.1:5173';
-const run = (binary, args, env = process.env, input) => {
-    const result = spawnSync(binary, args, { env, input, encoding: 'utf8', windowsHide: true, timeout: 90000 });
+const run = (binary, args, env = process.env, input, cwd = process.cwd()) => {
+    const result = spawnSync(binary, args, { env, input, cwd, encoding: 'utf8', windowsHide: true, timeout: 90000 });
     if (result.status !== 0) throw new Error(binary + ' failed: ' + (result.stderr || result.stdout || result.error).toString().slice(-1800));
     return result.stdout.trim();
 };
@@ -48,8 +48,8 @@ async function until(check, description) {
     }
     throw new Error('Timed out waiting for ' + description);
 }
-function service(args, env, cwd = process.cwd()) {
-    const child = spawn('php', args, { cwd, env, stdio: 'ignore', windowsHide: true });
+function service(args, env, cwd = process.cwd(), binary = 'php', stdio = 'ignore') {
+    const child = spawn(binary, args, { cwd, env, stdio, windowsHide: true });
     children.push(child);
     return child;
 }
@@ -92,6 +92,9 @@ async function subscribe(http, wsUrl) {
 async function runDrill() {
     const administration = process.argv[2] === '--administration';
     const dashboard = process.argv[2] === '--dashboard';
+    const browser = process.argv[2] === '--frontend';
+    const spaPort = browser ? await freePort() : 5173;
+    const spaOrigin = 'http://127.0.0.1:' + spaPort;
     const pg = container('-pg', ['--tmpfs', '/var/lib/postgresql/data', '-p', '127.0.0.1::5432',
         '--mount', 'type=bind,src=' + resolve('../docker/postgres') + ',dst=/provision,readonly',
         '-e', 'POSTGRES_DB=postgres', '-e', 'POSTGRES_USER=support_desk_admin', '-e', 'POSTGRES_PASSWORD', 'postgres:17'],
@@ -110,7 +113,7 @@ async function runDrill() {
         APP_URL: base, DB_URL: '', DB_CONNECTION: 'pgsql', DB_HOST: '127.0.0.1', DB_PORT: String(dbPort),
         DB_DATABASE: 'support_desk', DB_USERNAME: 'support_desk_app', DB_PASSWORD: app, DESK_DRILL: name,
         CACHE_STORE: 'database', SESSION_DRIVER: 'database', SESSION_COOKIE: name, SESSION_DOMAIN: 'null', SESSION_SECURE_COOKIE: 'false',
-        SANCTUM_STATEFUL_DOMAINS: '127.0.0.1:5173', FRONTEND_URL: origin,
+        SANCTUM_STATEFUL_DOMAINS: '127.0.0.1:' + spaPort, FRONTEND_URL: spaOrigin,
         REVERB_APP_ID: name, REVERB_APP_KEY: token(), REVERB_APP_SECRET: token(), REVERB_HOST: '127.0.0.1',
         REVERB_SERVER_HOST: '127.0.0.1', REVERB_SCHEME: 'http', REVERB_PORT: String(wsPort), REVERB_SERVER_PORT: String(wsPort),
         BROADCAST_CONNECTION: dashboard ? 'null' : 'reverb', TICKET_MAIL_ENABLED: dashboard ? 'false' : 'true',
@@ -134,6 +137,38 @@ async function runDrill() {
     service([...ini, '-S', '127.0.0.1:' + webPort,
         resolve('vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php')], env, resolve('public'));
     await until(async () => fetch(base + '/up').then(r => r.ok).catch(() => false), 'HTTP server');
+    if (browser) {
+        fixture('dashboard-admin', ownerEnv);
+        const childCategory = fixture('frontend-fixtures', ownerEnv);
+        await until(async () => fetch('http://127.0.0.1:' + wsPort + '/up').then(r => r.ok).catch(() => false), 'Reverb');
+        const frontend = resolve('../frontend');
+        const viteCli = 'node_modules/vite/bin/vite.js';
+        const outDir = join(storage.path, 'spa');
+        const frontendEnv = { ...process.env, VITE_API_URL: base, VITE_REVERB_APP_KEY: env.REVERB_APP_KEY,
+            VITE_REVERB_HOST: '127.0.0.1', VITE_REVERB_PORT: String(wsPort), VITE_REVERB_SCHEME: 'http',
+            DESK_E2E_ORIGIN: spaOrigin, DESK_E2E_PASSWORD: password,
+            DESK_E2E_SOURCE: JSON.stringify(source), DESK_E2E_TARGET: JSON.stringify(target),
+            DESK_E2E_CHILD_CATEGORY: childCategory, DESK_E2E_DRILL: name };
+        run(process.execPath, [viteCli, 'build', '--outDir', outDir], frontendEnv, undefined, frontend);
+        const vite = service([viteCli, 'preview', '--outDir', outDir, '--port', String(spaPort), '--host', '127.0.0.1', '--strictPort'],
+            frontendEnv, frontend, process.execPath, 'inherit');
+        service(['artisan', 'queue:work', 'ticket-delivery', '--sleep=1'], env);
+        await until(async () => {
+            if (vite.exitCode !== null) throw new Error('The isolated Vite process exited with status ' + vite.exitCode);
+            return fetch(spaOrigin).then(r => r.ok).catch(() => false);
+        }, 'isolated Vue SPA');
+        const result = await new Promise((resolveResult, reject) => {
+            const child = spawn(process.execPath, ['node_modules/@playwright/test/cli.js', 'test'], {
+                cwd: frontend, env: frontendEnv, stdio: 'inherit', windowsHide: true,
+            });
+            child.once('error', reject);
+            child.once('exit', resolveResult);
+        });
+        assert.equal(result, 0, 'Playwright failed');
+        const delivery = JSON.parse(fixture('counters'));
+        assert.deepEqual(delivery.failed, []);
+        return;
+    }
     if (dashboard || administration) {
         fixture('dashboard-admin', ownerEnv);
         if (administration) {
