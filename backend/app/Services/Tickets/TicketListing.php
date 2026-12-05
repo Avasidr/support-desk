@@ -2,6 +2,7 @@
 
 namespace App\Services\Tickets;
 
+use App\Enums\TicketStatus;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Authorization\TicketAccess;
@@ -57,6 +58,9 @@ final class TicketListing
             'category_id', 'assigned_to_id', 'created_at']);
         if ($filters['manageable'] ?? false) {
             $this->access->manageableTickets($actor, $query);
+        }
+        if (isset($filters['exclude_closed'])) {
+            $query->where('tickets.status', '<>', TicketStatus::CLOSED->value);
         }
         if (isset($filters['assignee_ineligible'])) {
             abort_unless($this->access->canFilterAssignments($actor), 403);

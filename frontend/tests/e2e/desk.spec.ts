@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { Page, WebSocketRoute } from '@playwright/test'
 
 const password = process.env.DESK_E2E_PASSWORD!
 const source: number[] = JSON.parse(process.env.DESK_E2E_SOURCE!)
@@ -44,7 +44,8 @@ async function message(page: Page, type: 'PUBLIC' | 'INTERNAL', body: string) {
 
 test('restricted APP serves real sessions, tickets, workflow, private attachments, Reverb and administration', async ({ browser }) => {
   const requester = await browser.newPage()
-  const lead = await browser.newPage()
+  const leadContext = await browser.newContext()
+  const lead = await leadContext.newPage()
   const admin = await browser.newPage()
   await lead.setViewportSize({ width: 1440, height: 900 })
   const received: string[] = []
@@ -56,12 +57,12 @@ test('restricted APP serves real sessions, tickets, workflow, private attachment
   expect((await authorized).status()).toBe(200)
   await expect.poll(() => received.some(frame => frame.includes('subscription_succeeded')), { timeout: 10000 }).toBe(true)
   await login(requester, 'requester')
-  await expect(requester.getByRole('link', { name: 'Cola de soporte' })).toHaveCount(0)
+  await expect(requester.getByRole('link', { name: 'Cola de soporte', exact: true })).toHaveCount(0)
   await expect(requester.getByRole('link', { name: 'Administración' })).toHaveCount(0)
   await requester.goto('/administracion')
   await expect(requester.getByRole('heading', { name: 'Panel de soporte' })).toBeVisible()
 
-  await requester.getByRole('link', { name: 'Mis tickets' }).click()
+  await requester.getByRole('link', { name: 'Mis tickets', exact: true }).click()
   await requester.getByRole('link', { name: 'Nuevo ticket' }).click()
   await requester.getByRole('combobox', { name: 'Departamento de destino', exact: true }).selectOption(String(source[0]))
   await requester.getByRole('combobox', { name: 'Categoría', exact: true }).selectOption(String(source[1]))
@@ -124,20 +125,43 @@ test('restricted APP serves real sessions, tickets, workflow, private attachment
   await action(lead, 'Cambiar categoría', () => lead.getByRole('dialog').getByRole('combobox', { name: 'Categoría' }).selectOption(childCategory))
   await action(lead, 'Cambiar estado', () => lead.getByRole('dialog').getByLabel('Estado').selectOption('IN_PROGRESS'))
   await action(lead, 'Cerrar ticket', () => lead.getByRole('dialog').getByLabel('Resolución').fill('Equipo comprobado.'))
+  const queue = await leadContext.newPage()
+  await queue.goto('/tickets?view=queue')
+  await expect(queue.getByText('No hay tickets sin cerrar con estos filtros.')).toBeVisible()
+  await queue.getByRole('combobox', { name: 'Estado', exact: true }).selectOption('CLOSED')
+  await expect(queue.getByRole('link', { name: 'Equipo de pruebas del navegador' })).toBeVisible()
+  await expect(queue.getByRole('row').filter({ hasText: 'Equipo de pruebas del navegador' })).toContainText('Urgente')
+  await queue.close()
   await action(lead, 'Reabrir ticket', () => lead.getByRole('dialog').getByLabel('Motivo').fill('Comprobación adicional.'))
   await lead.getByRole('button', { name: 'Historial' }).click()
   await expect(lead.getByRole('heading', { name: 'Historial de actividades' })).toBeVisible()
-  await action(lead, 'Transferir ticket', async () => {
-    await lead.getByRole('dialog').getByLabel('Nuevo destino').selectOption(String(target[0]))
-    await lead.getByRole('dialog').getByLabel('Categoría').selectOption(String(target[1]))
-  })
+  const otherTab = await leadContext.newPage()
+  const peerFrames: string[] = []
+  otherTab.on('websocket', socket => socket.on('framereceived', ({ payload }) => peerFrames.push(String(payload))))
+  const otherSubscription = otherTab.waitForResponse(item => item.url().endsWith('/api/broadcasting/auth'))
+  await otherTab.goto(ticketPath)
+  expect((await otherSubscription).status()).toBe(200)
+  await expect.poll(() => peerFrames.some(frame => frame.includes('subscription_succeeded'))).toBe(true)
+  await expect(otherTab.getByText('Diagnóstico ficticio de soporte.')).toBeVisible()
+  await lead.bringToFront()
+  await Promise.all([
+    otherTab.waitForResponse(response => new URL(response.url()).pathname === '/api' + ticketPath && response.status() === 404, { timeout: 45000 }),
+    action(lead, 'Transferir ticket', async () => {
+      await lead.getByRole('dialog').getByLabel('Nuevo destino').selectOption(String(target[0]))
+      await lead.getByRole('dialog').getByLabel('Categoría').selectOption(String(target[1]))
+    }),
+  ])
+  expect(peerFrames.some(frame => frame.includes('recheck_access'))).toBe(true)
   await expect(lead.getByRole('alert')).toContainText('ha cambiado tu acceso')
+  await expect(lead.getByText('Diagnóstico ficticio de soporte.')).toHaveCount(0)
+  await expect(otherTab.getByText('Diagnóstico ficticio de soporte.')).toHaveCount(0)
+  await otherTab.close()
 
   const agent = await browser.newPage()
   await login(agent, 'agent')
   await expect(agent.getByRole('link', { name: 'Administración' })).toHaveCount(0)
   await agent.setViewportSize({ width: 1440, height: 900 })
-  await agent.getByRole('link', { name: 'Cola de soporte' }).click()
+  await agent.getByRole('link', { name: 'Cola de soporte', exact: true }).click()
   await agent.getByRole('link', { name: 'Equipo de pruebas del navegador' }).click()
   await expect(agent.getByRole('button', { name: 'Reclamar ticket', exact: true })).toBeVisible()
   await expect(agent.getByRole('button', { name: 'Transferir ticket', exact: true })).toHaveCount(0)
@@ -145,6 +169,12 @@ test('restricted APP serves real sessions, tickets, workflow, private attachment
 
   await login(admin, 'admin')
   await expect(admin.getByRole('combobox', { name: 'Alcance' })).toHaveValue('global')
+  await expect(admin.getByRole('heading', { name: 'Cola de trabajo' })).toBeVisible()
+  await expect(admin.getByRole('link', { name: 'Equipo de pruebas del navegador' })).toBeVisible()
+  await admin.getByRole('button', { name: 'Asignados a mí' }).click()
+  await expect(admin.getByText('No hay tickets sin cerrar en esta vista de la cola.')).toBeVisible()
+  await admin.getByRole('button', { name: 'Sin asignar', exact: true }).click()
+  await expect(admin.getByRole('link', { name: 'Equipo de pruebas del navegador' })).toBeVisible()
   await expect(admin.getByRole('heading', { name: 'Evolución histórica' })).toBeHidden()
   await admin.getByRole('button', { name: 'Mostrar estadísticas' }).click()
   await expect(admin.getByRole('heading', { name: 'Evolución histórica' })).toBeVisible()
@@ -190,7 +220,7 @@ test('restricted APP serves real sessions, tickets, workflow, private attachment
 })
 
 test('phone and tablet navigation, theme and visible focus coexist without page overflow', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
+  await page.setViewportSize({ width: 412, height: 915 })
   await login(page, 'reader')
   await page.getByRole('combobox', { name: 'Tema', exact: true }).selectOption('dark')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
@@ -205,7 +235,7 @@ test('phone and tablet navigation, theme and visible focus coexist without page 
   await expect(page.getByRole('link', { name: 'Saltar al contenido' })).toHaveCSS('outline-style', 'solid')
   await page.keyboard.press('Enter')
   await expect(page.locator('#main-content')).toBeFocused()
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(412)
   await page.setViewportSize({ width: 768, height: 1024 })
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
@@ -213,4 +243,98 @@ test('phone and tablet navigation, theme and visible focus coexist without page 
   await page.emulateMedia({ colorScheme: 'light' })
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(768)
+})
+
+test('ordinary revalidation keeps snapshots and creation keeps a ticket after a file fails', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 915 })
+  const sockets: WebSocketRoute[] = []
+  await page.routeWebSocket(url => url.pathname.startsWith('/app/'), socket => {
+    socket.connectToServer()
+    sockets.push(socket)
+  })
+  await page.goto('/login')
+  await page.getByRole('combobox', { name: 'Tema', exact: true }).selectOption('dark')
+  const passwordInput = page.getByLabel('Contraseña', { exact: true })
+  await page.getByRole('button', { name: 'Mostrar contraseña' }).click()
+  await expect(passwordInput).toHaveAttribute('type', 'text')
+  await page.getByRole('button', { name: 'Ocultar contraseña' }).click()
+  await expect(passwordInput).toHaveAttribute('type', 'password')
+  await login(page, 'requester')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  const metrics = page.locator('.dashboard-metrics')
+  await expect(metrics).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Mis solicitudes recientes' })).toBeVisible()
+  await expect(page.locator('#main-content .skeleton')).toHaveCount(0)
+
+  const summaries = '**/api/dashboard/personal/summary'
+  let releaseRefresh!: () => void
+  const hold = new Promise<void>(resolve => { releaseRefresh = resolve })
+  let requests = 0
+  await page.route(summaries, async route => {
+    requests++
+    await hold
+    await route.continue()
+  })
+  try {
+    await expect.poll(async () => {
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+      return requests
+    }).toBe(1)
+    await expect(metrics).toBeVisible()
+    await expect(page.getByText('Actualizando…').first()).toBeVisible()
+    await expect(page.locator('#main-content .skeleton')).toHaveCount(0)
+    const refreshed = page.waitForResponse(response => response.url().endsWith('/api/dashboard/personal/summary'))
+    releaseRefresh()
+    expect((await refreshed).status()).toBe(200)
+    await expect(page.locator('#main-content').getByText('Actualizando…')).toHaveCount(0)
+
+    await page.getByRole('link', { name: 'Ver mis tickets' }).click()
+    await expect(page.getByRole('heading', { name: 'Mis tickets' })).toBeVisible()
+    await page.goBack()
+    await expect(metrics).toBeVisible()
+    expect(requests).toBe(1)
+  } finally {
+    releaseRefresh()
+    await page.unrouteAll({ behavior: 'wait' })
+  }
+
+  expect(sockets).toHaveLength(1)
+  const reauthorized = page.waitForResponse(response => response.url().endsWith('/api/broadcasting/auth'))
+  const recovered = page.waitForResponse(response => response.url().endsWith('/api/dashboard/personal/summary'))
+  await sockets[0]!.close({ code: 4201 })
+  expect((await reauthorized).status()).toBe(200)
+  expect((await recovered).status()).toBe(200)
+  await expect.poll(() => sockets.length).toBe(2)
+  await expect(metrics).toBeVisible()
+
+  await page.getByRole('link', { name: 'Nuevo ticket' }).click()
+  await expect(page.getByRole('combobox', { name: 'Visibilidad', exact: true })).toHaveValue('PRIVATE')
+  const department = page.getByRole('combobox', { name: 'Departamento de destino', exact: true })
+  const category = page.getByRole('combobox', { name: 'Categoría', exact: true })
+  await expect(department).toHaveJSProperty('selectedIndex', 0)
+  await department.selectOption(String(source[0]))
+  await expect(category).toHaveJSProperty('selectedIndex', 0)
+  await expect(category.getByRole('option', { name: /› Browser child category/ })).toHaveCount(1)
+  await category.selectOption(childCategory)
+  await expect(page.getByRole('complementary', { name: 'Resumen del nuevo ticket' }).getByText('Alta', { exact: true })).toBeVisible()
+  await page.getByRole('textbox', { name: 'Asunto', exact: true }).fill('Alta con adjuntos individuales')
+  await page.getByRole('textbox', { name: 'Descripción', exact: true }).fill('Probar alta y subida separadas.')
+  await page.getByLabel('Adjuntos opcionales').setInputFiles([
+    { name: 'aceptado.txt', mimeType: 'text/plain', buffer: Buffer.from('Contenido del ensayo.') },
+    { name: 'rechazado.txt', mimeType: 'text/plain', buffer: Buffer.from([0, 1, 0, 255, 0, 1]) },
+  ])
+  const uploadStatuses: number[] = []
+  page.on('response', response => {
+    if (response.url().endsWith('/attachments') && response.request().method() === 'POST') uploadStatuses.push(response.status())
+  })
+  await page.getByRole('button', { name: 'Crear ticket' }).click()
+  await expect(page.getByRole('alert')).toContainText('rechazado.txt')
+  expect(uploadStatuses).toEqual([201, 422])
+  await page.getByRole('link', { name: 'Abrir ticket creado' }).click()
+  await expect(page.getByRole('heading', { name: 'Alta con adjuntos individuales' })).toBeVisible()
+  await expect(page.locator('.ticket-heading').getByText('Alta', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Gestión', exact: true }).click()
+  await page.getByRole('button', { name: 'Adjuntos', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Descargar aceptado.txt' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Descargar rechazado.txt' })).toHaveCount(0)
 })

@@ -13,6 +13,8 @@ watch(() => session.user, user => {
     void router.replace({ name: 'login', query: { redirect: route.fullPath } })
   } else if (user && !session.admin && route.name === 'admin') {
     void router.replace({ name: 'dashboard' })
+  } else if (user && !user.department && route.name === 'new-ticket') {
+    void router.replace({ name: 'tickets' })
   }
 })
 </script>

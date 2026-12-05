@@ -25,9 +25,11 @@ Leyenda: [x] integrado o diseño base acordado; [ ] pendiente. No representa por
 - [x] Verificar el squash del PR #11 en `c4b8c4d` e implementar y probar en `feature/administration` los cuatro catálogos, auditoría, coordinación con Ticket Workflow e invalidación de acceso.
 - [x] Revisar administración con Auri, verificar la integración del PR #12 en `e070aae` y activar la migración 14 en desarrollo con OWNER.
 - [x] Verificar la integración del PR #13. El árbol del squash `d2ba65a` coincide con `ad4ef95`.
-- [ ] Integrar la SPA con sesión, panel, tickets, adjuntos, notificaciones con Echo y administración de los cuatro catálogos. La implementación vive en `feature/frontend`. [Arquitectura y validación](FRONTEND.md)
+- [x] Integrar la SPA con sesión, panel, tickets, adjuntos, notificaciones con Echo y cuatro catálogos administrativos. Base de Vue en `8c7544e`. [Arquitectura y validación](FRONTEND.md)
 - [x] Incorporar las decisiones de la revisión con Auri en la SPA independiente. Slate y Violet, vistas para solicitantes y soporte, detalle adaptable, estadísticas desplegables y panel de notificaciones. [Guía de la SPA](FRONTEND.md#revisión-de-interfaz-con-auri)
-- [ ] Revisar en navegador la implementación con Auri y ajustar detalles visuales de uso diario.
+- [x] Revisar la interfaz con Auri en ADMIN, ambos temas y móvil de 412 × 915 px. Verificar el squash del PR #15 en `ca0b866`, con árbol idéntico al de `ee3cf2c`.
+- [x] Validar el ajuste final de la SPA con APP aislado, tres escenarios en Edge y la suite de Laravel. [Evidencia](DEVELOPMENT_LOG.md#05-12-2026--ajuste-final-del-espacio-de-soporte)
+- [ ] Revisar el ajuste final de la SPA para la entrega académica. [Caché, panel y alta](FRONTEND.md#ajuste-final-de-la-spa)
 - [x] Validar cookies y CSRF, roles, workflow, adjuntos, notificaciones, Reverb y administración con Edge y APP aislado. Pasaron 2 escenarios Playwright, 4 pruebas Vitest y 157 pruebas Laravel con 1412 aserciones. [Evidencia](DEVELOPMENT_LOG.md)
 - [ ] Dockerización completa, instrucciones de instalación reproducible, CI/CD GitHub Actions, auditorías Composer/npm, Dependabot, despliegue/demo sin coste obligatorio. Verificar límites y licencias de servicios opcionales.
 - [ ] Documentación final Universae: requisitos y rúbrica a confirmar, arquitectura, ERD, casos de uso, decisiones, seguridad, pruebas y capturas reales, manual de instalación/usuario, conclusiones. No inventar resultados o fechas.

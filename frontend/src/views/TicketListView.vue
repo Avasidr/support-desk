@@ -3,9 +3,9 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { useRoute } from 'vue-router'
 import { Plus, Search } from '@lucide/vue'
-import { page, resource } from '../services/api'
+import { resource } from '../services/api'
 import type { Params } from '../services/api'
-import type { Ticket } from '../types/api'
+import { ticketPage } from '../services/tickets'
 import { label } from '../utils/display'
 import { useSession } from '../stores/session'
 import ReferencePicker from '../components/ReferencePicker.vue'
@@ -37,8 +37,14 @@ const search = ref('')
 const filter = reactive<Params>({})
 const references = reactive<Record<string, number | undefined>>({})
 const ineligible = ref(false)
+const status = ref<string>()
+const queue = computed(() => {
+  const requested = route.query.queue
+  return requested === 'assigned' || requested === 'unassigned' ? requested : 'pending'
+})
 const { data: options, error: optionsError } = useQuery({
   queryKey: ['workspace', 'filter-options'],
+  staleTime: 300000,
   queryFn: ({ signal }) => resource<Filters>('/api/tickets/options/filters', signal),
 })
 const selectable = computed(() => [
@@ -51,18 +57,21 @@ const params = computed<Params>(() => ({
   mine: view.value === 'mine' ? 1 : undefined,
   shared: view.value === 'shared' ? 1 : undefined,
   manageable: view.value === 'queue' ? 1 : undefined,
+  status: status.value === 'all' ? undefined : status.value,
+  exclude_closed: view.value === 'queue' && status.value === undefined ? 1 : undefined,
+  assigned_to_id: view.value === 'queue' && queue.value === 'assigned' ? session.user?.id : references.assigned_to_id,
+  assigned: view.value === 'queue' && queue.value === 'unassigned' ? 0 : filter.assigned,
   assignee_ineligible: session.supervisor && ineligible.value ? 1 : undefined,
 }))
-const { data, isPending, error, refetch } = useQuery({
-  queryKey: ['workspace', 'tickets', params],
-  queryFn: ({ signal }) => page<Ticket>('/api/tickets', signal, params.value),
-})
-watch([view, ineligible, () => ({ ...filter, ...references })], () => { currentPage.value = 1 })
+const { data, isPending, isFetching, error, refetch } = useQuery(() => ticketPage(params.value))
+watch([view, queue], () => { status.value = undefined })
+watch([view, queue, status, ineligible, () => ({ ...filter, ...references })], () => { currentPage.value = 1 })
 function clearFilters() {
   search.value = ''
   for (const key of Object.keys(filter)) delete filter[key]
   for (const key of Object.keys(references)) delete references[key]
   ineligible.value = false
+  status.value = undefined
 }
 </script>
 <template>
@@ -85,8 +94,9 @@ function clearFilters() {
       <form class="toolbar" @submit.prevent="filter.q = search.trim() || undefined">
         <label class="field grow"><span>Buscar por asunto o identificador</span><input v-model="search" type="search" maxlength="180"></label>
         <UiButton type="submit"><Search class="icon" /> Buscar</UiButton>
-        <label class="field"><span>Estado</span><select v-model="filter.status">
-          <option :value="undefined">Cualquiera</option>
+        <label class="field"><span>Estado</span><select v-model="status">
+          <option :value="undefined">{{ view === 'queue' ? 'Sin cerrar' : 'Cualquiera' }}</option>
+          <option v-if="view === 'queue'" value="all">Todos los estados</option>
           <option v-for="value in options?.statuses" :key="value" :value="value">{{ label(value) }}</option>
         </select></label>
         <UiButton :aria-expanded="showFilters" @click="showFilters = !showFilters">Filtros</UiButton>
@@ -114,7 +124,8 @@ function clearFilters() {
         </div>
       </div>
     </div>
-    <StateNotice :error="error" :pending="isPending" :empty="data?.data.length === 0" />
+    <StateNotice skeleton :error="error" :pending="isPending" :refreshing="isFetching && !!data"
+      :empty="data?.data.length === 0" :empty-text="view === 'queue' && !status ? 'No hay tickets sin cerrar con estos filtros.' : 'No hay tickets que coincidan con los filtros.'" />
     <UiButton v-if="error" class="w-fit" @click="refetch()">Volver a consultar</UiButton>
     <div v-if="data" class="stack">
       <TicketResults :tickets="data.data" :compact="compact" />

@@ -1,6 +1,5 @@
-import type { HistoryDay } from '../components/HistoryChart.vue'
-
 export type Scope = 'personal' | 'department' | 'global'
+export interface HistoryDay { date: string; created: number; closed: number; reopened: number }
 type Distribution = { id: number; name: string; count: number }
 export interface Summary {
   total: number; open: number; pending: number; closed: number; assigned: number; unassigned: number

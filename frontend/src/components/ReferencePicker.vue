@@ -16,7 +16,7 @@ const open = ref(false)
 const searchText = ref('')
 const q = ref('')
 const selected = ref('')
-const { data, isFetching, error } = useQuery({
+const { data, isPending, isFetching, error } = useQuery({
   queryKey: ['workspace', 'reference', () => props.url, currentPage, q],
   enabled: open,
   staleTime: 0,
@@ -40,8 +40,8 @@ watch(model, value => { if (!value) selected.value = '' })
         <UiButton type="submit">Buscar</UiButton>
       </form>
       <UiButton @click="choose()">Quitar selección</UiButton>
-      <StateNotice :pending="isFetching" :error="error" :empty="data?.data.length === 0" />
-      <ul v-if="!isFetching && !error && data?.data.length" class="grid gap-1">
+      <StateNotice :pending="isPending" :refreshing="isFetching && !!data" :error="error" :empty="data?.data.length === 0" />
+      <ul v-if="!error && data?.data.length" class="grid gap-1">
         <li v-for="item in data.data" :key="item.id"><UiButton class="w-full !justify-start" @click="choose(item)">{{ item.name }}</UiButton></li>
       </ul>
       <PageControls v-model="currentPage" :meta="data?.meta" />

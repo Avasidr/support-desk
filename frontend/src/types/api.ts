@@ -1,5 +1,6 @@
 export interface Named { id: number; name: string }
 export interface Category extends Named { parent_id: number | null }
+export interface CreationCategory extends Category { automatic_priority: string }
 export interface Page<T> {
   data: T[]
   meta: { current_page: number; last_page: number; total: number; from: number | null; to: number | null }

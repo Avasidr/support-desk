@@ -52,12 +52,15 @@ Tras un 204, invalidar el resumen, el detalle, las opciones y el historial en la
 
 Los catálogos de elección devuelven `{"data":[{"id":7,"name":"Soporte técnico"}]}`. Las categorías de alta, transferencia y reclasificación incluyen `parent_id`, que vale `null` en la raíz. Cada opción es seleccionable por sí misma. Sólo aparecen cadenas activas completas del departamento. La vigencia del ticket se consulta en `actions`. Enviar una operación vuelve a comprobar elegibilidad, permisos y estado.
 
+El catálogo de alta añade `automatic_priority` a cada categoría. `TicketPriorityResolver` usa la primera prioridad definida al subir por los ancestros y devuelve `MEDIUM` si la cadena no define ninguna. El resultado representa el estado del catálogo al leerlo. Al crear, el servidor valida la cadena y vuelve a resolver la prioridad.
+
 ## Listado, búsqueda y paginación
 
 | Parámetro | Valores y semántica |
 |---|---|
 | `q` | 1–180 caracteres UTF-8. ULID completo o subcadena literal del asunto, sin distinguir mayúsculas. `%`, `_` y `!` se buscan literalmente. Por ejemplo, enviar `q=100%25` busca el texto «100%» |
 | `status` | `OPEN`, `RECEIVED`, `IN_PROGRESS`, `WAITING_REQUESTER`, `WAITING_EXTERNAL`, `CLOSED` |
+| `exclude_closed` | `1` excluye `CLOSED` antes de paginar. Incompatible con `status`. Al omitirlo se aplica el comportamiento habitual |
 | `priority` | `LOW`, `MEDIUM`, `HIGH`, `URGENT` |
 | `visibility` | `PRIVATE`, `DEPARTMENT`, `ORGANIZATION` |
 | `requester_department_id`, `destination_department_id` | Departamento de origen registrado o destino actual |
@@ -210,7 +213,9 @@ La suscripción requiere la sesión web activa y el origen de la SPA. El endpoin
 
 **Integración con Vue y Echo.** Tras el login, la SPA obtiene el nombre y se suscribe con `Echo.private(channel).listen('.desk.refresh', handler)`. Usa `reverb`, la clave pública, host y puerto del WebSocket. El autorizador convierte `socketId` y `channelName` de Pusher en `socket_id` y `channel_name` para el POST a `/api/broadcasting/auth` mediante el cliente HTTP de la SPA (`withCredentials`, `withXSRFToken`). El punto inicial es `/sanctum/csrf-cookie`. La firma se solicita de nuevo al reconectar. El secreto de firma y el identificador de sesión sin derivar permanecen en el servidor.
 
-El evento contiene únicamente `{"scope":"workspace"}` o `{"scope":"inbox"}`. Para `inbox`, invalidar bandeja y contador. Para `workspace`, retirar de pantalla el detalle cacheado e invalidar además listados, detalle abierto, conversación, historial, opciones y adjuntos. Agrupar ráfagas y volver a obtener los datos autorizados. Al entrar o reconectar, suscribirse antes de la carga inicial y repetir el refresco si llega una señal durante esa carga. Al recuperar el foco o tras una desconexión, volver a consultar aunque no llegue ningún evento. Ante 404 purgar el ticket, ante 401/403 de sesión cerrar el canal y limpiar la caché privada. Las pestañas con la misma cookie comparten canal. Otro login del mismo usuario tiene canal propio. La pestaña que inició la operación también puede recibir el refresco. Un cierre de sesión puede comunicarse mediante `BroadcastChannel` entre pestañas de esa sesión para desconectar Echo, cancelar lecturas en curso y vaciar su caché. Un 403 específico de una operación requiere actualizar permisos y acciones disponibles. Evitar conservar en almacenamiento persistente las respuestas privadas.
+El evento incluye `scope` con valor `inbox` o `workspace`. Cuando una pérdida de gestión o un cambio administrativo requiere comprobar de nuevo los permisos, incluye además `"recheck_access":true`. La carga prescinde de identificadores de ticket, acciones y contenido.
+
+Para `inbox`, volver a consultar la bandeja y el contador. Para un `workspace` ordinario, agrupar ráfagas y revalidar en segundo plano las consultas activas de tickets, métricas y referencias de listado. Con `recheck_access` o al recuperar la conexión, retirar las instantáneas y consultar la autorización vigente. La SPA valida la sesión también al recuperar el foco. Un 404 del detalle retira el ticket y purga sus lecturas asociadas. Un 401 o 403 de sesión cierra el canal y limpia las consultas privadas. Un 403 de una operación requiere volver a consultar permisos y acciones. Las pestañas con la misma cookie comparten canal y comunican el cierre por `BroadcastChannel`. Otro login del mismo usuario tiene canal propio. La pestaña que inició la operación también puede recibir el refresco. Conservar las respuestas privadas exclusivamente en memoria.
 
 ## Dashboard y estadísticas
 

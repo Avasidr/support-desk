@@ -29,8 +29,10 @@ export function date(value: string | null) { return value ? dateTime.format(new 
 export function duration(seconds: number | null) {
   if (seconds === null) return 'Sin muestra'
   if (seconds < 60) return `${Math.round(seconds)} s`
-  if (seconds < 3600) return `${Math.round(seconds / 60)} min`
-  return `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(seconds / 3600)} h`
+  const minutes = Math.round(seconds / 60)
+  const days = Math.floor(minutes / 1440)
+  const hours = Math.floor(minutes / 60) % 24
+  return [days && `${days} d`, hours && `${hours} h`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(' ')
 }
 
 export function hierarchical<T extends { id: number; name: string; parent_id: number | null }>(items: T[]) {

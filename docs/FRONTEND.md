@@ -50,6 +50,13 @@ El selector de referencias carga páginas al abrirse. Los catálogos de alta y d
 - El panel de soporte mantiene visibles los recuentos principales. Al desplegar las estadísticas consulta el histórico y carga la gráfica. La campana muestra el contador y abre un panel nativo con los cinco avisos recientes, marcado individual y acceso a la bandeja completa.
 - La base Slate, el acento Violet, los colores semánticos, los radios y las sombras se ajustan mediante `src/styles.css`. Los modos claro, oscuro y del sistema comparten componentes y los iconos proceden de Lucide.
 
+## Ajuste final de la SPA
+
+- El panel muestra seis métricas del alcance y periodo elegidos. «En gestión» agrupa abiertos, recibidos y en curso. La cola de trabajo es una vista operativa de la cartera gestionable, independiente del filtro estadístico. En alcance personal muestra solicitudes propias. El histórico se pide al desplegar las estadísticas y la gráfica usa días UTC equidistantes con cero en los intervalos sin actividad. La tabla conserva los días devueltos por la API.
+- Los listados y el panel reutilizan el cliente de paginación de tickets. La cola abre en «Sin cerrar» y mantiene filtros para consultar también cerrados. Los accesos «Asignados a mí» y «Sin asignar» usan las restricciones del servidor. Se conserva el filtro de responsables no elegibles para supervisión.
+- El alta empieza con visibilidad privada y destino y categoría vacíos. Todas las opciones del catálogo son seleccionables y se muestra la ruta completa de cada subcategoría. La prioridad de la vista previa procede del servidor y puede variar si cambia el catálogo antes del alta. Los archivos seleccionados se suben individualmente tras crear el ticket. Si falla alguno, se conserva el ticket, se muestra el resultado y se enlaza al detalle. Ante un resultado incierto, consultar el listado desde el detalle antes de reenviar.
+- Las lecturas ordinarias usan 30 s de frescura y 5 min de retención sin observadores. El detalle usa 15 s, el histórico 60 s y las opciones de filtro 5 min. Los selectores con referencias mutables vuelven a consultar al abrir. Las claves incluyen recurso, alcance, filtros y página. El router restaura la sesión al arrancar. Al volver a una vista con una lectura vigente se reutiliza su instantánea. El foco y las señales ordinarias revalidan en segundo plano. Una revocación, una reconexión o una denegación retira las instantáneas correspondientes.
+
 ## Validación reproducible
 
 ```powershell
@@ -69,8 +76,8 @@ El ensayo de navegador reutiliza el aprovisionamiento aislado de entrega. Crea u
 
 El entorno de navegador obtiene su destino y credenciales ficticias del ejecutor. `npm.cmd run test:e2e` solo es válido dentro de ese entorno. Las pruebas unitarias de Vitest son independientes de Laravel. La suite PHPUnit sigue requiriendo `support_desk_test` y su writer restringido.
 
-La validación local pasó typecheck, lint, build, 4 pruebas Vitest y 2 escenarios Playwright en Edge. Laravel pasó 157 pruebas con 1412 aserciones. El diario registra la cobertura y las comprobaciones del entorno. [Resultados](DEVELOPMENT_LOG.md#05-12-2026--spa-de-support-desk)
+En el ajuste final pasaron typecheck, lint, build, 5 pruebas Vitest y 3 escenarios Playwright en Edge con los cuatro perfiles. Laravel pasó 160 pruebas con 1458 aserciones. El diario registra las peticiones comprobadas y las verificaciones del entorno. [Resultados](DEVELOPMENT_LOG.md#05-12-2026--ajuste-final-del-espacio-de-soporte)
 
 ## Límites
 
-La validación de formatos del cliente cubre extensión, nombre y tamaño. Laravel determina el tipo real y la admisión. La gráfica usa los días de eventos devueltos por la API y su tabla permite comprobar los valores exactos. El ensayo automatizado usa perfiles ficticios y Edge en Windows. Quedan pendientes la revisión visual con Auri, comprobaciones con lectores de pantalla y una matriz de navegadores más amplia. La dockerización completa y el despliegue online tienen su propio bloque.
+La validación de formatos del cliente cubre extensión, nombre y tamaño. Laravel determina el tipo real y la admisión. La gráfica completa los intervalos sin actividad entre los eventos y los límites elegidos. Su tabla conserva los valores del servidor. El ensayo automatizado usa perfiles ficticios y Edge en Windows. Quedan pendientes comprobaciones con lectores de pantalla y una matriz de navegadores más amplia. La dockerización completa y el despliegue online tienen su propio bloque.

@@ -12,7 +12,6 @@ import { date, label } from '../utils/display'
 import StateNotice from './StateNotice.vue'
 import UiButton from './UiButton.vue'
 
-const props = defineProps<{ live: boolean }>()
 const route = useRoute()
 const trigger = ref<HTMLButtonElement>()
 const panel = ref<HTMLElement>()
@@ -21,7 +20,6 @@ const { busy, error, run } = useOperation()
 const { data: count } = useQuery({
   queryKey: ['inbox', 'count'],
   queryFn: ({ signal }) => resource<{ unread_count: number }>('/api/notifications/unread-count', signal),
-  refetchInterval: () => props.live ? false : 45000,
 })
 const recent = useQuery({
   queryKey: ['inbox', 'recent'],

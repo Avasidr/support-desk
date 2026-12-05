@@ -61,9 +61,13 @@ final class RefreshTicketWorkspace implements ShouldQueue
             ->map(fn ($session) => new PrivateChannel(PersonalChannel::name($user->id, $session, (int) $user->session_version)));
         if ($channels->isNotEmpty()) {
             try {
-                Broadcast::connection('reverb')->broadcast($channels->all(), 'desk.refresh', [
+                $payload = [
                     'scope' => $this->ticketId === null && ! $this->accessChanged ? 'inbox' : 'workspace',
-                ]);
+                ];
+                if ($this->revoked || $this->accessChanged) {
+                    $payload['recheck_access'] = true;
+                }
+                Broadcast::connection('reverb')->broadcast($channels->all(), 'desk.refresh', $payload);
             } catch (\Exception) {
                 // HTTP client exceptions may contain a signed publication URL.
                 throw new \RuntimeException('Ticket broadcast failed. Check the configured Reverb service.');

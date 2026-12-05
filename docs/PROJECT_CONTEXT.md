@@ -9,7 +9,7 @@ Support Desk es una plataforma de soporte interno departamental, independiente, 
 - Cola de soporte y asignaciones, respuestas públicas/notas internas, historial, estados, transferencias, cierre con resolución y reapertura con motivo.
 - Adjuntos privados con acceso autorizado; notificaciones persistentes, correo asíncrono y tiempo real mediante Reverb/canales privados.
 - Dashboard y estadísticas con filtros autorizados; tiempos de atención/resolución, estados, prioridades y evolución temporal (fórmulas y poblaciones documentadas en las reglas de dominio); interfaz Vue responsive con navegación, formulario de alta, listado/cola, detalle con timeline y acciones según permisos.
-- Gestión de usuarios, departamentos, categorías y membresías: el modelo lo permite; alcance de pantallas/endpoints administrativos y operaciones de ciclo de vida aún por cerrar. No añadir multi-tenancy SaaS sin acuerdo; el esquema actual representa una organización.
+- Gestión de usuarios, departamentos, categorías y membresías, con catálogos administrativos y operaciones de ciclo de vida auditadas. El esquema actual representa una organización.
 - Testing unitario/integración/E2E, seguridad, Docker reproducible, CI/CD, Dependabot, README de instalación, memoria y defensa.
 
 ## Estado al 03-12-2026
@@ -27,3 +27,5 @@ El PR #10 quedó integrado por squash en `4ec85d6`, con árbol idéntico a `e007
 El PR #11 quedó integrado en c4b8c4d y el PR #12 en e070aae. La autora y Auri revisaron la administración de los cuatro catálogos, la auditoría y la coordinación con el workflow. Desarrollo tiene 14 migraciones aplicadas, 54 tickets y 12 usuarios. El PR #13 integró en `d2ba65a` el filtro de tickets abiertos con responsable no elegible. La SPA en español utiliza una identidad visual propia con diseño empresarial minimalista. El tema inicial Slate e Índigo y los recorridos se revisarán con Auri usando la aplicación local. [Guía de la SPA](FRONTEND.md)
 
 La revisión del 05-12-2026 adopta Slate y Violet, diferencia las vistas de solicitante y soporte, y organiza el detalle en tres columnas o por secciones según el ancho disponible. Las decisiones se aplican sobre la SPA del PR #14. [Guía de interfaz](FRONTEND.md#revisión-de-interfaz-con-auri)
+
+El PR #15 quedó integrado en `ca0b866`. El ajuste final para la entrega conserva la arquitectura y añade la cola operativa al panel, la revalidación en segundo plano y el alta con prioridad prevista y adjuntos individuales. La revisión de la versión académica se realiza desde la SPA local. [Ajuste final](FRONTEND.md#ajuste-final-de-la-spa)
