@@ -5,11 +5,12 @@ import { useRouter } from 'vue-router'
 import { api, errorText, resource, statusOf } from '../services/api'
 import { refreshWorkspace } from '../services/query'
 import { uploadTicketFile } from '../services/tickets'
-import { extensions, validateFile } from '../utils/attachments'
+import { validateFile } from '../utils/attachments'
 import type { CreationCategory, Named, TicketDetail } from '../types/api'
 import { useOperation } from '../composables/useOperation'
 import { useSession } from '../stores/session'
 import CategoryField from '../components/CategoryField.vue'
+import FileField from '../components/FileField.vue'
 import StateNotice from '../components/StateNotice.vue'
 import UiButton from '../components/UiButton.vue'
 import TicketCreationSummary from '../components/TicketCreationSummary.vue'
@@ -53,10 +54,6 @@ const { data: categories, error: categoriesError, isLoading: loadingCategories }
 })
 const selectedDepartment = computed(() => departments.value?.find(item => item.id === department.value))
 const selectedCategory = computed(() => categories.value?.find(item => item.id === category.value))
-function chooseFiles(event: Event) {
-  files.value = Array.from((event.target as HTMLInputElement).files ?? [])
-}
-
 function submit() {
   if (created.value || !selectedDepartment.value || !selectedCategory.value || invalidFile.value) return
   void run(async () => (await api.post<{ data: TicketDetail }>('/api/tickets', {
@@ -123,10 +120,8 @@ function submit() {
             <option value="PRIVATE">Privado</option><option value="DEPARTMENT">Departamental</option><option value="ORGANIZATION">Organización</option>
           </select></label>
           <p id="creation-visibility" class="muted text-sm">{{ visibilityHelp[visibility] }}</p>
-          <label class="field"><span>Adjuntos opcionales</span>
-            <input type="file" multiple :accept="extensions.map(ext => '.' + ext).join(',')" :disabled="busy" @change="chooseFiles">
-            <small>Hasta 10 MiB por archivo. Se suben individualmente después de crear el ticket.</small>
-          </label>
+          <FileField v-model="files" label="Adjuntos opcionales" help="Hasta 10 MiB por archivo. Se suben individualmente después de crear el ticket."
+            multiple :disabled="busy" />
           <p v-if="invalidFile" class="notice error" role="alert">{{ invalidFile }}</p>
           <StateNotice :error="error" :message="uncertain ? 'No se pudo confirmar el alta. Consulta Mis tickets antes de volver a enviar.' : undefined" />
           <div class="toolbar">

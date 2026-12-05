@@ -29,3 +29,5 @@ El PR #11 quedó integrado en c4b8c4d y el PR #12 en e070aae. La autora y Auri r
 La revisión del 05-12-2026 adopta Slate y Violet, diferencia las vistas de solicitante y soporte, y organiza el detalle en tres columnas o por secciones según el ancho disponible. Las decisiones se aplican sobre la SPA del PR #14. [Guía de interfaz](FRONTEND.md#revisión-de-interfaz-con-auri)
 
 El PR #15 quedó integrado en `ca0b866`. El ajuste final para la entrega conserva la arquitectura y añade la cola operativa al panel, la revalidación en segundo plano y el alta con prioridad prevista y adjuntos individuales. La revisión de la versión académica se realiza desde la SPA local. [Ajuste final](FRONTEND.md#ajuste-final-de-la-spa)
+
+La autora y Auri aprobaron el diseño del PR #16, integrado en `3c47db4`. El cierre académico revisa los permisos existentes y ajusta textos, colores semánticos y controles de archivos. Las capturas se preparan en la SPA local. [Cierre académico](FRONTEND.md#cierre-académico)

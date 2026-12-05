@@ -9,6 +9,7 @@ const labels: Record<string, string> = {
   STATUS_CHANGED: 'Cambio de estado', PRIORITY_CHANGED: 'Cambio de prioridad', CATEGORY_CHANGED: 'Cambio de categoría',
   DEPARTMENT_CHANGED: 'Ticket transferido', REOPENED: 'Ticket reabierto', PUBLIC_REPLY: 'Respuesta pública',
   INTERNAL_NOTE: 'Nota interna', PUBLIC_ATTACHMENT: 'Adjunto público', INTERNAL_ATTACHMENT: 'Adjunto interno',
+  ATTACHMENT_ADDED: 'Archivo adjuntado',
   subject: 'Asunto', created_at: 'Creación', last_activity_at: 'Última actividad', priority: 'Prioridad',
   requester_department_id: 'Departamento de origen', destination_department_id: 'Departamento de destino',
   category_id: 'Categoría', assigned_to_id: 'Responsable', requester_id: 'Solicitante',
@@ -17,11 +18,18 @@ const labels: Record<string, string> = {
   message_id: 'Mensaje vinculado', name: 'Nombre', email: 'Correo', password: 'Contraseña', role: 'Rol',
   user_id: 'Usuario', department_id: 'Departamento', parent_id: 'Categoría superior', code: 'Código',
   color: 'Color', sort_order: 'Orden', default_priority: 'Prioridad predeterminada',
-  accepts_tickets: 'Admite tickets',
+  accepts_tickets: 'Admite tickets', is_active: 'Estado de activación',
   from: 'Desde', to: 'Hasta', created_from: 'Creado desde', created_to: 'Creado hasta',
 }
 
 export function label(value: string) { return labels[value] ?? value.replaceAll('_', ' ') }
+
+const tones: Record<string, string> = {
+  IN_PROGRESS: 'accent', OPEN: 'accent', RECEIVED: 'accent', HIGH: 'warning', URGENT: 'danger', CLOSED: 'positive',
+  WAITING_REQUESTER: 'warning', WAITING_EXTERNAL: 'warning', SUPPORT: 'warning', INTERNAL: 'warning',
+}
+
+export function valueTone(value: string) { return tones[value] ?? 'neutral' }
 
 const dateTime = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short' })
 export function date(value: string | null) { return value ? dateTime.format(new Date(value)) : '—' }

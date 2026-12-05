@@ -29,7 +29,7 @@ const view = computed(() => {
   if (requested === 'mine' || requested === 'shared' || (requested === 'queue' && session.support)) return requested
   return 'all'
 })
-const title = computed(() => ({ mine: 'Mis tickets', shared: 'Tickets compartidos', queue: 'Cola de soporte', all: 'Todos los tickets visibles' })[view.value])
+const title = computed(() => ({ mine: 'Mis tickets', shared: 'Tickets compartidos', queue: 'Cola de soporte', all: 'Tickets disponibles' })[view.value])
 const compact = computed(() => view.value === 'queue' || (session.support && view.value === 'all'))
 const currentPage = ref(1)
 const showFilters = ref(false)
@@ -86,7 +86,7 @@ function clearFilters() {
       <RouterLink class="btn" :class="{ primary: view === 'shared' }" :aria-current-value="view === 'shared' ? 'page' : 'false'"
         :to="{ name: 'tickets', query: { view: 'shared' } }">Compartidos</RouterLink>
       <RouterLink class="btn" :class="{ primary: view === 'all' }" :aria-current-value="view === 'all' ? 'page' : 'false'"
-        :to="{ name: 'tickets' }">Todos los visibles</RouterLink>
+        :to="{ name: 'tickets' }">Todos</RouterLink>
       <RouterLink v-if="session.support" class="btn" :class="{ primary: view === 'queue' }" :aria-current-value="view === 'queue' ? 'page' : 'false'"
         :to="{ name: 'tickets', query: { view: 'queue' } }">Cola</RouterLink>
     </nav>

@@ -7,22 +7,23 @@ import { api, page, statusOf } from '../services/api'
 import { queries } from '../services/query'
 import { detailKey, refreshTicket, ticketContentKey, ticketUrl, uploadTicketFile } from '../services/tickets'
 import { useOperation } from '../composables/useOperation'
-import { extensions, sizeLabel, validateFile } from '../utils/attachments'
+import { sizeLabel, validateFile } from '../utils/attachments'
 import { date } from '../utils/display'
 import UiButton from './UiButton.vue'
 import UiDialog from './UiDialog.vue'
 import StateNotice from './StateNotice.vue'
 import ValueBadge from './ValueBadge.vue'
 import PageControls from './PageControls.vue'
+import FileField from './FileField.vue'
 
 const props = defineProps<{ id: string; ticket?: TicketDetail; accessLost: boolean; message?: TicketMessage; embedded?: boolean }>()
 const emit = defineEmits<{ closeMessage: [] }>()
 const currentPage = ref(1)
 const open = ref(false)
-const file = ref<File>()
-const input = ref<HTMLInputElement>()
+const files = ref<File[]>([])
+const file = computed(() => files.value[0])
 const progress = ref<number>()
-const validation = ref('')
+const validation = computed(() => file.value ? validateFile(file.value) : '')
 const uncertain = ref(false)
 const checked = ref(false)
 const retryConfirmed = ref(false)
@@ -46,15 +47,13 @@ watch(open, value => { if (!value) emit('closeMessage') })
 watch(() => [props.ticket, props.accessLost] as const, ([ticket, accessLost]) => {
   if (accessLost || (ticket && (!ticket.actions.attach || (internalMessage.value && !ticket.actions.attach_internal)))) {
     open.value = false
-    file.value = undefined
-    if (input.value) input.value.value = ''
+    files.value = []
   }
 })
 onUnmounted(() => transfer.abort())
 
-function selectFile(event: Event) {
-  file.value = (event.target as HTMLInputElement).files?.[0]
-  validation.value = file.value ? validateFile(file.value) : ''
+function selectFiles(selected: File[]) {
+  files.value = selected
   uncertain.value = false
   checked.value = false
   retryConfirmed.value = false
@@ -93,8 +92,7 @@ function upload() {
       throw failure
     } finally { progress.value = undefined }
   }, async () => {
-    file.value = undefined
-    if (input.value) input.value.value = ''
+    files.value = []
     uncertain.value = false
     open.value = false
     await Promise.all([
@@ -141,7 +139,7 @@ function download(attachment: Attachment) {
   <UiDialog v-model="open" :title="message ? 'Adjuntar al mensaje #' + message.id : 'Adjuntar al ticket'" :busy="busy">
       <StateNotice v-if="!ticket" pending />
       <form v-show="ticket?.actions.attach" class="stack" @submit.prevent="upload">
-        <label class="field"><span>Archivo (máximo 10 MiB)</span><input ref="input" type="file" :accept="extensions.map(ext => '.' + ext).join(',')" :disabled="busy" @change="selectFile"></label>
+        <FileField :model-value="files" label="Archivo" help="Hasta 10 MiB." :disabled="busy" @update:model-value="selectFiles" />
         <label v-if="ticket?.actions.attach_internal" class="field"><span>Visibilidad</span>
           <select v-model="visibility" :disabled="internalMessage || busy"><option value="PUBLIC">Público</option><option value="SUPPORT">Solo soporte</option></select>
         </label>

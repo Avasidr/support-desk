@@ -1,5 +1,11 @@
 import type { HistoryDay } from '../types/dashboard'
 
+export const historySeries = [
+  { key: 'created', label: 'Tickets creados' },
+  { key: 'closed', label: 'Cierres registrados' },
+  { key: 'reopened', label: 'Reaperturas registradas' },
+] as const
+
 const millisecondsPerDay = 86400000
 
 export function dayNumber(date: string) {

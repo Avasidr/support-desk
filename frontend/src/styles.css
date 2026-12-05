@@ -72,6 +72,11 @@ input:not([type='checkbox']), textarea, select {
 textarea { min-height: 7rem; resize: vertical; }
 .field { display: grid; align-content: start; gap: .3rem; min-width: 0; }
 .field > span { font-size: .82rem; font-weight: 650; }
+.file-picker { position: relative; width: fit-content; cursor: pointer; }
+.file-picker:hover > .btn, .file-picker:focus-within > .btn { background: var(--subtle); }
+.file-picker input:focus-visible + .btn { outline: 2px solid var(--accent-text); outline-offset: 3px; }
+.file-picker-disabled { opacity: .55; cursor: default; }
+.file-picker-disabled:hover > .btn { background: var(--surface); }
 .btn {
   display: inline-flex; gap: .45rem; align-items: center; justify-content: center;
   min-height: 2.4rem; border: 1px solid var(--border); border-radius: var(--radius);
@@ -95,11 +100,12 @@ td { border-top: 1px solid var(--border); }
 tbody tr:hover { background: var(--canvas); }
 .compact-table { min-width: 42rem; }
 .compact-table :is(th, td) { padding: .48rem .7rem; }
-.badge { display: inline-flex; border-radius: .35rem; padding: .15rem .45rem; font-size: .78rem; font-weight: 650; background: var(--subtle); color: var(--muted); }
-.badge[data-tone='accent'] { background: var(--selection); color: var(--accent-text); }
-.badge[data-tone='positive'] { background: var(--positive-bg); color: var(--positive); }
-.badge[data-tone='warning'] { background: var(--warning-bg); color: var(--warning); }
-.badge[data-tone='danger'] { background: var(--danger-bg); color: var(--danger); }
+.badge { display: inline-flex; border-radius: .35rem; padding: .15rem .45rem; font-size: .78rem; font-weight: 650; background: var(--tone-bg, var(--subtle)); color: var(--tone-text, var(--muted)); }
+:is(.badge, .distribution-fill)[data-tone='accent'] { --tone-bg: var(--selection); --tone-text: var(--accent-text); }
+:is(.badge, .distribution-fill)[data-tone='positive'] { --tone-bg: var(--positive-bg); --tone-text: var(--positive); }
+:is(.badge, .distribution-fill)[data-tone='warning'] { --tone-bg: var(--warning-bg); --tone-text: var(--warning); }
+:is(.badge, .distribution-fill)[data-tone='danger'] { --tone-bg: var(--danger-bg); --tone-text: var(--danger); }
+.distribution-fill[data-tone='neutral'] { --tone-text: var(--muted); }
 .notice { padding: .75rem; background: var(--subtle); border-radius: var(--radius); overflow-wrap: anywhere; }
 .notice.error { background: var(--danger-bg); color: var(--danger); }
 .notice.success { background: var(--positive-bg); color: var(--positive); }
@@ -124,7 +130,7 @@ dialog::backdrop { background: rgb(15 23 42 / .58); }
 .metric-value { font-size: 1.65rem; line-height: 1.15; font-weight: 740; font-variant-numeric: tabular-nums; }
 .distribution-row { display: grid; gap: .25rem; overflow-wrap: anywhere; }
 .distribution-track { display: block; height: .42rem; background: var(--subtle); border-radius: var(--radius); overflow: hidden; }
-.distribution-track > span { display: block; height: 100%; background: var(--accent-text); border-radius: inherit; }
+.distribution-fill { display: block; height: 100%; background: var(--tone-text, var(--accent-text)); border-radius: inherit; }
 .skeleton { display: grid; gap: .65rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: var(--panel-padding); }
 .skeleton > span[aria-hidden] { height: .75rem; border-radius: var(--radius); background: var(--subtle); }
 .skeleton > span[aria-hidden]:nth-child(2) { width: 35%; }
