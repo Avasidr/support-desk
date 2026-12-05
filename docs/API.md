@@ -54,6 +54,8 @@ Los catálogos de elección devuelven `{"data":[{"id":7,"name":"Soporte técnico
 
 El catálogo de alta añade `automatic_priority` a cada categoría. `TicketPriorityResolver` usa la primera prioridad definida al subir por los ancestros y devuelve `MEDIUM` si la cadena no define ninguna. El resultado representa el estado del catálogo al leerlo. Al crear, el servidor valida la cadena y vuelve a resolver la prioridad.
 
+El selector de destinos se alimenta directamente de `/api/tickets/options/departments`. Un departamento de origen puede aparecer en el perfil y quedar fuera de ese catálogo si tiene desactivada la admisión.
+
 ## Listado, búsqueda y paginación
 
 | Parámetro | Valores y semántica |

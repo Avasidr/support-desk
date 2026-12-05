@@ -244,12 +244,14 @@ final class TicketApiTest extends TestCase
     {
         $ticket = $this->ticket();
         $url = '/api/tickets/'.$ticket->public_id.'/options';
+        $inactiveDestination = Department::factory()->create(['is_active' => false, 'accepts_tickets' => true]);
         $blocked = Category::factory()->create(['department_id' => $this->destination->id, 'is_active' => false]);
         $child = Category::factory()->childOf($blocked)->create();
         $inactive = User::factory()->inactive()->create();
         DepartmentSupportMembership::factory()->create(['department_id' => $this->destination->id, 'user_id' => $inactive->id]);
         $this->actingAs($this->requester)->get('/api/tickets/options/filters')->assertOk()->assertJsonFragment(['URGENT']);
-        $this->get('/api/tickets/options/departments')->assertOk()->assertJsonFragment(['id' => $this->destination->id]);
+        $this->get('/api/tickets/options/departments')->assertOk()
+            ->assertJsonFragment(['id' => $this->destination->id])->assertJsonMissing(['id' => $inactiveDestination->id]);
         $this->get('/api/tickets/options/categories?destination_department_id='.$this->destination->id)
             ->assertOk()->assertJsonFragment(['id' => $this->category->id])->assertJsonMissing(['id' => $child->id]);
         $this->get($url.'/assignees')->assertForbidden();
@@ -264,6 +266,72 @@ final class TicketApiTest extends TestCase
         $this->destination->update(['is_active' => false]);
         $this->get($url.'/assignees')->assertNotFound();
         $this->actingAs(User::factory()->create(['role' => 'ADMIN']))->get($url.'/assignees')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_agent_management_requires_an_active_membership_in_each_destination(): void
+    {
+        $origin = $this->requester->department_id;
+        $this->agent->forceFill(['department_id' => $origin])->save();
+        $second = Department::factory()->create();
+        $inactive = Department::factory()->create();
+        DepartmentSupportMembership::factory()->create(['department_id' => $second->id, 'user_id' => $this->agent->id]);
+        DepartmentSupportMembership::factory()->create(['department_id' => $inactive->id, 'user_id' => $this->agent->id, 'is_active' => false]);
+        $open = $this->ticket(['visibility' => 'ORGANIZATION']);
+        $another = Ticket::factory()->create(['destination_department_id' => $second->id, 'visibility' => 'ORGANIZATION']);
+        $sameOrigin = Ticket::factory()->create(['requester_id' => $this->requester->id, 'destination_department_id' => $origin, 'visibility' => 'DEPARTMENT']);
+        $inactiveMembership = Ticket::factory()->create(['destination_department_id' => $inactive->id, 'visibility' => 'ORGANIZATION']);
+        $assignedToPeer = $this->ticket(['visibility' => 'ORGANIZATION', 'assigned_to_id' => $this->lead->id]);
+        $url = '/api/tickets/'.$open->public_id;
+        $anotherUrl = '/api/tickets/'.$another->public_id;
+
+        $this->actingAs($this->agent)->get('/api/tickets?manageable=1')->assertOk()->assertJsonCount(2, 'data')
+            ->assertJsonFragment(['public_id' => $open->public_id])->assertJsonFragment(['public_id' => $another->public_id]);
+        foreach ([$sameOrigin, $inactiveMembership, $assignedToPeer] as $readonly) {
+            $readonlyUrl = '/api/tickets/'.$readonly->public_id;
+            $this->get($readonlyUrl)->assertOk()->assertJsonPath('data.actions.claim', false)
+                ->assertJsonPath('data.actions.change_status', false)->assertJsonPath('data.available_statuses', []);
+            $this->patchJson($readonlyUrl.'/status', ['status' => 'RECEIVED'])->assertForbidden();
+        }
+
+        $this->get($url)->assertOk()->assertJsonPath('data.actions.claim', true);
+        $this->post($url.'/claim')->assertNoContent();
+        $this->get($url)->assertOk()->assertJsonPath('data.assignee.id', $this->agent->id)
+            ->assertJsonPath('data.actions.assign', false)->assertJsonPath('data.actions.unassign', false)
+            ->assertJsonPath('data.actions.transfer', false);
+        $this->patchJson($url.'/assignment', ['assigned_to_id' => $this->lead->id])->assertForbidden();
+        $this->delete($url.'/assignment')->assertForbidden();
+        $this->postJson($url.'/transfer', ['destination_department_id' => $second->id, 'category_id' => $another->category_id])->assertForbidden();
+        $this->postJson($url.'/messages', ['type' => 'INTERNAL', 'body' => 'Support-only diagnosis'])->assertCreated();
+
+        $membership = $this->agent->supportMemberships()->where('department_id', $this->destination->id)->sole();
+        $membership->forceFill(['is_active' => false])->save();
+        $this->get($url)->assertOk()->assertJsonPath('data.actions.add_internal_note', false);
+        $this->get($url.'/messages')->assertOk()->assertJsonCount(0, 'data');
+        $this->get($anotherUrl)->assertOk()->assertJsonPath('data.actions.claim', true);
+
+        $this->actingAs($this->lead)->get($url)->assertOk()->assertJsonPath('data.actions.assign', true);
+        $this->get($anotherUrl)->assertOk()->assertJsonPath('data.actions.assign', false);
+        $this->patchJson($anotherUrl.'/assignment', ['assigned_to_id' => $this->agent->id])->assertForbidden();
+
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->get($anotherUrl)->assertOk()
+            ->assertJsonPath('data.actions.assign', true)->assertJsonPath('data.actions.claim', false);
+        $this->patchJson($anotherUrl.'/assignment', ['assigned_to_id' => $admin->id])->assertUnprocessable()
+            ->assertJsonValidationErrors('assigned_to_id');
+        $this->patchJson($anotherUrl.'/assignment', ['assigned_to_id' => $this->agent->id])->assertNoContent();
+        $this->get($anotherUrl)->assertOk()->assertJsonPath('data.assignee.id', $this->agent->id);
+    }
+
+    public function test_status_change_only_auto_assigns_when_it_includes_a_public_support_reply(): void
+    {
+        $ticket = $this->ticket();
+        $url = '/api/tickets/'.$ticket->public_id;
+        $this->actingAs($this->agent)->patchJson($url.'/status', ['status' => 'RECEIVED'])->assertNoContent();
+        $this->get($url)->assertOk()->assertJsonPath('data.assignee', null)->assertJsonPath('data.first_response_at', null);
+
+        $this->patchJson($url.'/status', ['status' => 'IN_PROGRESS', 'body' => 'Support is investigating.'])->assertNoContent();
+        $this->get($url)->assertOk()->assertJsonPath('data.status', 'IN_PROGRESS')
+            ->assertJsonPath('data.assignee.id', $this->agent->id)->assertJsonPath('data.first_response_at', fn ($value) => is_string($value));
     }
 
     public function test_commands_recheck_authorization_and_state_and_record_history_atomically(): void

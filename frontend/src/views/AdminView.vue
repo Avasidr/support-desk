@@ -19,6 +19,12 @@ import TableRegion from '../components/TableRegion.vue'
 const route = useRoute()
 const session = useSession()
 const catalog = computed(() => (route.params.catalog || 'users') as Catalog)
+const itemLabels = {
+  users: { create: 'Nuevo usuario', edit: 'Editar usuario' },
+  departments: { create: 'Nuevo departamento', edit: 'Editar departamento' },
+  memberships: { create: 'Nueva membresía', edit: 'Editar membresía' },
+  categories: { create: 'Nueva categoría', edit: 'Editar categoría' },
+}
 const url = computed(() => '/api/admin/' + catalog.value)
 const current = ref(1)
 const q = ref('')
@@ -44,6 +50,9 @@ const { data, isPending, error: loadError } = useQuery({
 })
 const open = ref(false)
 const mode = ref<'create' | 'edit' | 'status' | 'password'>('create')
+const dialogTitle = computed(() => ({
+  ...itemLabels[catalog.value], password: 'Restablecer contraseña', status: 'Cambiar estado',
+})[mode.value])
 const selected = ref<Entry>()
 const form = reactive<Record<string, FieldValue>>({})
 const confirmPassword = ref('')
@@ -129,7 +138,7 @@ function reference(key: string) { return typeof form[key] === 'number' ? Number(
 </script>
 <template>
   <section class="stack">
-    <div class="flex-title"><h1>Administración</h1><UiButton primary :disabled="catalog === 'categories' && !department" @click="start('create')">Nuevo registro</UiButton></div>
+    <div class="flex-title"><h1>Administración</h1><UiButton primary :disabled="catalog === 'categories' && !department" @click="start('create')">{{ itemLabels[catalog].create }}</UiButton></div>
     <nav class="toolbar" aria-label="Catálogos administrativos">
       <RouterLink v-for="(title, key) in catalogs" :key="key" class="btn" :class="{ primary: catalog === key }" :to="{ name: 'admin', params: { catalog: key } }">{{ title }}</RouterLink>
     </nav>
@@ -167,7 +176,7 @@ function reference(key: string) { return typeof form[key] === 'number' ? Number(
         <PageControls v-model="current" :meta="data.meta" />
       </div>
     </template>
-    <UiDialog v-model="open" :busy="busy" :title="mode === 'create' ? 'Nuevo registro' : mode === 'edit' ? 'Editar registro' : mode === 'password' ? 'Restablecer contraseña' : 'Cambiar actividad'">
+    <UiDialog v-model="open" :busy="busy" :title="dialogTitle">
       <form class="stack" @submit.prevent="save">
         <StateNotice :pending="mode === 'edit' && editDetail.isFetching.value" :error="error || (mode === 'edit' && editDetail.error.value)" :message="statusOf(error) === 409 ? 'Debe quedar al menos un administrador activo.' : undefined" />
         <p v-if="inputError" class="notice error" role="alert">{{ inputError }}</p>

@@ -29,11 +29,22 @@ Leyenda: [x] integrado o diseño base acordado; [ ] pendiente. No representa por
 - [x] Incorporar las decisiones de la revisión con Auri en la SPA independiente. Slate y Violet, vistas para solicitantes y soporte, detalle adaptable, estadísticas desplegables y panel de notificaciones. [Guía de la SPA](FRONTEND.md#revisión-de-interfaz-con-auri)
 - [x] Revisar la interfaz con Auri en ADMIN, ambos temas y móvil de 412 × 915 px. Verificar el squash del PR #15 en `ca0b866`, con árbol idéntico al de `ee3cf2c`.
 - [x] Validar el ajuste final de la SPA con APP aislado, tres escenarios en Edge y la suite de Laravel. [Evidencia](DEVELOPMENT_LOG.md#05-12-2026--ajuste-final-del-espacio-de-soporte)
-- [ ] Revisar el ajuste final de la SPA para la entrega académica. [Caché, panel y alta](FRONTEND.md#ajuste-final-de-la-spa)
+- [x] Revisar el ajuste final de la SPA con Auri y verificar el squash del PR #16 en `3c47db4`, con árbol idéntico al de `3ab8ce8`. [Caché, panel y alta](FRONTEND.md#ajuste-final-de-la-spa)
+- [x] Validar el cierre académico, con regresiones de permisos y textos, ambos temas en Edge y comprobación de los datos actuales de desarrollo. [Evidencia](DEVELOPMENT_LOG.md#05-12-2026--cierre-académico-de-support-desk)
 - [x] Validar cookies y CSRF, roles, workflow, adjuntos, notificaciones, Reverb y administración con Edge y APP aislado. Pasaron 2 escenarios Playwright, 4 pruebas Vitest y 157 pruebas Laravel con 1412 aserciones. [Evidencia](DEVELOPMENT_LOG.md)
 - [ ] Dockerización completa, instrucciones de instalación reproducible, CI/CD GitHub Actions, auditorías Composer/npm, Dependabot, despliegue/demo sin coste obligatorio. Verificar límites y licencias de servicios opcionales.
 - [ ] Documentación final Universae: requisitos y rúbrica a confirmar, arquitectura, ERD, casos de uso, decisiones, seguridad, pruebas y capturas reales, manual de instalación/usuario, conclusiones. No inventar resultados o fechas.
 - [ ] Presentación y defensa: demo y guion, explicación del código y decisiones; revisar requisitos académicos.
+
+## Mejoras posteriores a la entrega académica
+
+- [ ] Política de autoasignación configurable por departamento.
+- [ ] Revisión y ampliación de los estados de ticket.
+- [ ] Ampliación de categorías y subcategorías.
+- [ ] Evaluación de una urgencia independiente de la prioridad.
+- [ ] Auditoría de accesibilidad con lector de pantalla.
+- [ ] Validación en otros navegadores.
+- [ ] Dockerización completa, CI/CD y despliegue.
 
 ## Plan técnico de security hardening
 

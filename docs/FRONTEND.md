@@ -2,15 +2,23 @@
 
 La SPA y la API se ejecutan como procesos independientes. Vue compone la interfaz, Vue Router controla la navegación y Laravel autoriza cada lectura y escritura. El idioma visible es español.
 
-| Área | Versiones del lockfile |
-| --- | --- |
-| Entorno | Node 24.19.0 y npm 11.0.0 verificados |
-| Interfaz | Vue 3.5.47, Vue Router 4.6.5, Tailwind CSS 4.3.5 |
-| Compilación | TypeScript 5.9.3, Vite 8.4.1, vue-tsc 3.3.14 |
-| Estado y API | Pinia 3.0.4, TanStack Vue Query 5.108.4, Axios 1.22.0 |
-| Tiempo real | Laravel Echo 2.6.3, Pusher JS 8.6.0 |
-| Iconos e histórico | Lucide Vue 1.87.0 (ISC), Chart.js 4.6.2 (MIT) |
-| Validación | ESLint 10.16.0, Vitest 5.1.2, Playwright 1.65.2 |
+## Dependencias para la memoria académica
+
+Las versiones y licencias declaradas corresponden a las dependencias directas de la SPA. Se cotejaron el lockfile, los manifiestos instalados y la presencia de los avisos de licencia de cada paquete. Entorno verificado con Node 24.19.0 y npm 11.0.0. [Lockfile del frontend](../frontend/package-lock.json)
+
+| Uso | Paquetes y versiones exactas | Licencia declarada |
+| --- | --- | --- |
+| Interfaz y navegación | Vue 3.5.47, Vue Router 4.6.5 | MIT |
+| Estado y HTTP | Pinia 3.0.4, TanStack Vue Query 5.108.4, Axios 1.22.0 | MIT |
+| Tiempo real | Laravel Echo 2.6.3, Pusher JS 8.6.0 | MIT |
+| Iconos | `@lucide/vue` 1.87.0 | ISC |
+| Gráfica | Chart.js 4.6.2 | MIT |
+| Estilos y compilación | Tailwind CSS y `@tailwindcss/vite` 4.3.5, Vite 8.4.1, `@vitejs/plugin-vue` 6.1.1, `vue-tsc` 3.3.14 | MIT |
+| Tipado | TypeScript 5.9.3 | Apache-2.0 |
+| Tipos de Node | `@types/node` 24.19.4 | MIT |
+| Análisis estático | ESLint 10.16.0, `@eslint/js` 10.0.1, `eslint-plugin-vue` 10.13.0, `globals` 17.15.0, `typescript-eslint` 8.74.0 | MIT |
+| Pruebas unitarias | Vitest 5.1.2 | MIT |
+| Pruebas de navegador | `@playwright/test` 1.65.2 | Apache-2.0 |
 
 ## Arranque en Windows
 
@@ -77,6 +85,16 @@ El ensayo de navegador reutiliza el aprovisionamiento aislado de entrega. Crea u
 El entorno de navegador obtiene su destino y credenciales ficticias del ejecutor. `npm.cmd run test:e2e` solo es válido dentro de ese entorno. Las pruebas unitarias de Vitest son independientes de Laravel. La suite PHPUnit sigue requiriendo `support_desk_test` y su writer restringido.
 
 En el ajuste final pasaron typecheck, lint, build, 5 pruebas Vitest y 3 escenarios Playwright en Edge con los cuatro perfiles. Laravel pasó 160 pruebas con 1458 aserciones. El diario registra las peticiones comprobadas y las verificaciones del entorno. [Resultados](DEVELOPMENT_LOG.md#05-12-2026--ajuste-final-del-espacio-de-soporte)
+
+## Cierre académico
+
+La interfaz distingue tickets analizados de ciclos de resolución analizados. Los estados y prioridades usan los mismos tonos en barras y etiquetas. Los nombres, los números y la tabla del histórico permiten leer los datos sin depender del color.
+
+El alta y el detalle muestran en español la selección de archivos y sus nombres. El control de archivo conserva el foco, la activación por teclado y el diálogo nativo del navegador o sistema, que utiliza el idioma configurado en el dispositivo.
+
+El selector de alta consume el catálogo de Laravel y muestra los departamentos activos que admiten tickets. En desarrollo aparecen Facilities, Human Resources e IT Support. Sales y Operations están activos con la admisión desactivada. [Reglas de admisión](DOMAIN_RULES.md#departamentos-inactivos)
+
+El cierre pasó typecheck, lint, build, 5 pruebas Vitest, 3 escenarios Playwright en Edge y 162 pruebas PHPUnit con 1523 aserciones. [Resultados definitivos](DEVELOPMENT_LOG.md#05-12-2026--cierre-académico-de-support-desk)
 
 ## Límites
 
