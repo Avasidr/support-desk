@@ -26,7 +26,8 @@ Leyenda: [x] integrado o diseño base acordado; [ ] pendiente. No representa por
 - [x] Revisar administración con Auri, verificar la integración del PR #12 en `e070aae` y activar la migración 14 en desarrollo con OWNER.
 - [x] Verificar la integración del PR #13. El árbol del squash `d2ba65a` coincide con `ad4ef95`.
 - [ ] Integrar la SPA con sesión, panel, tickets, adjuntos, notificaciones con Echo y administración de los cuatro catálogos. La implementación vive en `feature/frontend`. [Arquitectura y validación](FRONTEND.md)
-- [ ] Revisar con Auri el tema provisional Slate e Índigo y el uso de las pantallas en el navegador.
+- [x] Incorporar las decisiones de la revisión con Auri en la SPA independiente. Slate y Violet, vistas para solicitantes y soporte, detalle adaptable, estadísticas desplegables y panel de notificaciones. [Guía de la SPA](FRONTEND.md#revisión-de-interfaz-con-auri)
+- [ ] Revisar en navegador la implementación con Auri y ajustar detalles visuales de uso diario.
 - [x] Validar cookies y CSRF, roles, workflow, adjuntos, notificaciones, Reverb y administración con Edge y APP aislado. Pasaron 2 escenarios Playwright, 4 pruebas Vitest y 157 pruebas Laravel con 1412 aserciones. [Evidencia](DEVELOPMENT_LOG.md)
 - [ ] Dockerización completa, instrucciones de instalación reproducible, CI/CD GitHub Actions, auditorías Composer/npm, Dependabot, despliegue/demo sin coste obligatorio. Verificar límites y licencias de servicios opcionales.
 - [ ] Documentación final Universae: requisitos y rúbrica a confirmar, arquitectura, ERD, casos de uso, decisiones, seguridad, pruebas y capturas reales, manual de instalación/usuario, conclusiones. No inventar resultados o fechas.

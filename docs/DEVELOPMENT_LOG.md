@@ -289,3 +289,13 @@ Se comprobó que `ad4ef95` y el squash del PR #13, `d2ba65a`, tienen el mismo á
 - La SPA quedó servida en `127.0.0.1:5173`. La API en 8000, Reverb en 8080 y Mailpit en 8025 respondieron 200. PostgreSQL y Mailpit estaban saludables y el worker de desarrollo estaba activo. Las consultas en lectura confirmaron 54 tickets, 12 usuarios y 14 migraciones aplicadas.
 
 El siguiente paso de producto es revisar con Auri rutas, tablas y tokens Slate e Índigo desde la aplicación local. Quedan pendientes lectores de pantalla, una matriz de navegadores más amplia, dockerización completa y despliegue. [Arranque y comprobaciones](FRONTEND.md)
+
+## 05-12-2026 · Ajustes de interfaz tras la revisión con Auri
+
+Se conservó la SPA de `feature/frontend` y se cambió el acento a Violet. Se separaron tarjetas y tablas según la vista, el resumen del alta, las estadísticas bajo demanda, las columnas del detalle y el panel de notificaciones. El detalle conserva los mismos componentes en escritorio y móvil. Cada vista consume la API de Support Desk.
+
+La pestaña Compartidos usa `shared=1` antes de paginar. El filtro reutiliza el mismo criterio de visibilidad departamental y de organización de las lecturas normales y devuelve tickets de otros solicitantes. La regresión comprueba departamento de origen, visibilidad privada, exclusión de tickets propios, ADMIN sin departamento y paginación.
+
+Pasaron typecheck, ESLint, build y 4 pruebas de Vitest. Laravel pasó 158 pruebas con 1.425 aserciones tras verificar el writer TEST y su rechazo TCP en desarrollo. La SPA y la API locales respondieron 200. [Guía de la SPA](FRONTEND.md#revisión-de-interfaz-con-auri)
+
+Pasaron los dos escenarios Playwright en Edge con APP restringido. Además del recorrido funcional, comprobaron el resumen del alta, la campana y su cierre con Escape, el lateral sticky en escritorio, la selección de panel en móvil, la pestaña Compartidos y el acceso al histórico desde el resumen del dashboard. El próximo paso es la revisión visual de esta versión con Auri en `127.0.0.1:5173`.

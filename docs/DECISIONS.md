@@ -50,6 +50,8 @@ La aplicación de ADR-08, ADR-17 y ADR-20 en Ticket Workflow aprovecha los permi
 
 **ADR-30 · Diseño visual independiente.** Tema inicial Slate e Índigo con variables CSS de superficies, texto, foco y estados semánticos. La preferencia del sistema se sigue mediante `matchMedia`. Se mantienen tablas nativas y diálogos modales, con navegación compacta en móvil. Lucide usa ISC y Chart.js usa MIT. Se importan iconos concretos y la gráfica histórica se carga bajo demanda. La identidad se revisará en el navegador con Auri. [Guía de la SPA](FRONTEND.md)
 
+**ADR-31 · Vistas de solicitante y de soporte.** La revisión del 05-12-2026 fijó Violet como acento. Las vistas de solicitante usan tarjetas, soporte usa tablas compactas y el detalle comparte componentes entre escritorio y móvil. El filtro `shared=1` aplica el acceso como lector a tickets ajenos antes de paginar. La visibilidad que procede de una función de gestión se consulta desde las vistas de soporte. [Guía de la SPA](FRONTEND.md#revisión-de-interfaz-con-auri)
+
 ## Decisiones pendientes / puntos de revisión
 
 - Revisar con Auri la identidad visual provisional y los recorridos de trabajo de la SPA.

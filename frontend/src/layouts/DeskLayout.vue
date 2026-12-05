@@ -1,15 +1,14 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { useQuery } from '@tanstack/vue-query'
-import { Bell, LogOut, Menu } from '@lucide/vue'
+import { LogOut, Menu } from '@lucide/vue'
 import DeskNavigation from '../components/DeskNavigation.vue'
+import NotificationBell from '../components/NotificationBell.vue'
 import StateNotice from '../components/StateNotice.vue'
 import UiButton from '../components/UiButton.vue'
 import UiDialog from '../components/UiDialog.vue'
 import { useSession } from '../stores/session'
 import { usePreferences } from '../stores/preferences'
-import { resource } from '../services/api'
 import { useOperation } from '../composables/useOperation'
 import { useRealtime } from '../composables/useRealtime'
 import { label } from '../utils/display'
@@ -20,12 +19,6 @@ const preferences = usePreferences()
 const live = useRealtime()
 const mobile = ref(false)
 const { busy, error, run } = useOperation()
-const { data: count } = useQuery({
-  queryKey: ['inbox', 'count'],
-  enabled: () => !!session.user,
-  queryFn: ({ signal }) => resource<{ unread_count: number }>('/api/notifications/unread-count', signal),
-  refetchInterval: () => live.value ? false : 45000,
-})
 watch(() => route.fullPath, () => { mobile.value = false })
 </script>
 <template>
@@ -46,9 +39,7 @@ watch(() => route.fullPath, () => { mobile.value = false })
           <label><span class="sr-only">Tema</span><select v-model="preferences.theme">
             <option value="system">Sistema</option><option value="light">Claro</option><option value="dark">Oscuro</option>
           </select></label>
-          <RouterLink class="btn" :to="{ name: 'inbox' }" :aria-label="`Notificaciones, ${count?.unread_count ?? 0} pendientes`">
-            <Bell class="icon" /><span v-if="count?.unread_count" class="badge" data-tone="accent">{{ count.unread_count }}</span>
-          </RouterLink>
+          <NotificationBell :live="live" />
           <UiButton aria-label="Cerrar sesión" :busy="busy" @click="run(session.signOut, () => undefined)"><LogOut class="icon" /></UiButton>
         </div>
       </header>

@@ -158,6 +158,29 @@ final class TicketApiTest extends TestCase
         }
     }
 
+    public function test_shared_tickets_include_only_other_requesters_with_a_reader_grant(): void
+    {
+        $colleague = User::factory()->create(['department_id' => $this->lead->department_id]);
+        $department = $this->ticket(['subject' => 'A department', 'visibility' => 'DEPARTMENT',
+            'requester_id' => $colleague->id, 'requester_department_id' => $colleague->department_id]);
+        $organization = $this->ticket(['subject' => 'B organization', 'visibility' => 'ORGANIZATION']);
+        $this->ticket(['visibility' => 'DEPARTMENT']);
+        $this->ticket(['visibility' => 'PRIVATE']);
+        $this->ticket(['visibility' => 'ORGANIZATION', 'requester_id' => $this->lead->id,
+            'requester_department_id' => $this->lead->department_id]);
+
+        $filter = '/api/tickets?shared=1&per_page=1&sort=subject&direction=asc';
+        $this->actingAs($this->lead)->get($filter)->assertOk()->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('data.0.public_id', $department->public_id);
+        $this->get($filter.'&page=2')->assertOk()->assertJsonPath('data.0.public_id', $organization->public_id);
+        $this->get($filter.'&visibility=PRIVATE')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->get($filter.'&mine=1')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->get('/api/tickets?shared=yes')->assertUnprocessable();
+        $admin = User::factory()->admin()->create(['department_id' => null]);
+        $this->actingAs($admin)->get($filter)->assertOk()->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('data.0.public_id', $organization->public_id);
+    }
+
     public function test_notes_counts_activity_metadata_and_reader_rights(): void
     {
         $ticket = $this->ticket(['visibility' => 'DEPARTMENT']);

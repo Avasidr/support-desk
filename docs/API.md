@@ -64,6 +64,7 @@ Los catálogos de elección devuelven `{"data":[{"id":7,"name":"Soporte técnico
 | `category_id`, `assigned_to_id`, `requester_id` | Coincidencia exacta con la referencia |
 | `assigned` | `1` para asignados, `0` para sin asignar |
 | `mine` | `1` limita al solicitante autenticado. `0` mantiene la vista general |
+| `shared` | `1` limita a tickets de otros solicitantes con visibilidad de organización o compartidos con el departamento de origen del usuario. `0` mantiene la vista general |
 | `manageable` | `1` limita a la cola que el actor puede gestionar según destino y asignación. `0` mantiene la vista general |
 | `created_from`, `created_to` | Fechas de `0001-01-01` a `9999-12-31`, ambas inclusivas en UTC. Se admite un solo extremo. El día final incluye las horas anteriores a la medianoche siguiente |
 | `sort` | `last_activity_at` por defecto, `created_at`, `subject` o `priority`. La prioridad usa el orden de gravedad |

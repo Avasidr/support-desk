@@ -6,14 +6,13 @@ import { Plus, Search } from '@lucide/vue'
 import { page, resource } from '../services/api'
 import type { Params } from '../services/api'
 import type { Ticket } from '../types/api'
-import { date, label } from '../utils/display'
+import { label } from '../utils/display'
 import { useSession } from '../stores/session'
 import ReferencePicker from '../components/ReferencePicker.vue'
 import PageControls from '../components/PageControls.vue'
 import StateNotice from '../components/StateNotice.vue'
-import TableRegion from '../components/TableRegion.vue'
+import TicketResults from '../components/TicketResults.vue'
 import UiButton from '../components/UiButton.vue'
-import ValueBadge from '../components/ValueBadge.vue'
 
 interface Filters {
   statuses: string[]
@@ -25,8 +24,13 @@ interface Filters {
 
 const session = useSession()
 const route = useRoute()
-const view = computed(() => route.query.view === 'mine' ? 'mine' : route.query.view === 'queue' && session.support ? 'queue' : 'all')
-const title = computed(() => ({ mine: 'Mis tickets', queue: 'Cola de soporte', all: 'Todos los tickets visibles' })[view.value])
+const view = computed(() => {
+  const requested = route.query.view
+  if (requested === 'mine' || requested === 'shared' || (requested === 'queue' && session.support)) return requested
+  return 'all'
+})
+const title = computed(() => ({ mine: 'Mis tickets', shared: 'Tickets compartidos', queue: 'Cola de soporte', all: 'Todos los tickets visibles' })[view.value])
+const compact = computed(() => view.value === 'queue' || (session.support && view.value === 'all'))
 const currentPage = ref(1)
 const showFilters = ref(false)
 const search = ref('')
@@ -38,7 +42,6 @@ const { data: options, error: optionsError } = useQuery({
   queryFn: ({ signal }) => resource<Filters>('/api/tickets/options/filters', signal),
 })
 const selectable = computed(() => [
-  ['status', options.value?.statuses],
   ['priority', options.value?.priorities],
   ['visibility', options.value?.visibilities],
   ['sort', options.value?.sort_fields],
@@ -46,6 +49,7 @@ const selectable = computed(() => [
 const params = computed<Params>(() => ({
   ...filter, ...references, page: currentPage.value,
   mine: view.value === 'mine' ? 1 : undefined,
+  shared: view.value === 'shared' ? 1 : undefined,
   manageable: view.value === 'queue' ? 1 : undefined,
   assignee_ineligible: session.supervisor && ineligible.value ? 1 : undefined,
 }))
@@ -67,10 +71,24 @@ function clearFilters() {
       <h1>{{ title }}</h1>
       <RouterLink v-if="session.user?.department" class="btn primary" :to="{ name: 'new-ticket' }"><Plus class="icon" /> Nuevo ticket</RouterLink>
     </div>
+    <nav class="section-nav" aria-label="Vistas de tickets">
+      <RouterLink class="btn" :class="{ primary: view === 'mine' }" :aria-current-value="view === 'mine' ? 'page' : 'false'"
+        :to="{ name: 'tickets', query: { view: 'mine' } }">Propios</RouterLink>
+      <RouterLink class="btn" :class="{ primary: view === 'shared' }" :aria-current-value="view === 'shared' ? 'page' : 'false'"
+        :to="{ name: 'tickets', query: { view: 'shared' } }">Compartidos</RouterLink>
+      <RouterLink class="btn" :class="{ primary: view === 'all' }" :aria-current-value="view === 'all' ? 'page' : 'false'"
+        :to="{ name: 'tickets' }">Todos los visibles</RouterLink>
+      <RouterLink v-if="session.support" class="btn" :class="{ primary: view === 'queue' }" :aria-current-value="view === 'queue' ? 'page' : 'false'"
+        :to="{ name: 'tickets', query: { view: 'queue' } }">Cola</RouterLink>
+    </nav>
     <div class="panel panel-body stack">
       <form class="toolbar" @submit.prevent="filter.q = search.trim() || undefined">
         <label class="field grow"><span>Buscar por asunto o identificador</span><input v-model="search" type="search" maxlength="180"></label>
         <UiButton type="submit"><Search class="icon" /> Buscar</UiButton>
+        <label class="field"><span>Estado</span><select v-model="filter.status">
+          <option :value="undefined">Cualquiera</option>
+          <option v-for="value in options?.statuses" :key="value" :value="value">{{ label(value) }}</option>
+        </select></label>
         <UiButton :aria-expanded="showFilters" @click="showFilters = !showFilters">Filtros</UiButton>
       </form>
       <div v-if="showFilters" class="stack">
@@ -98,18 +116,8 @@ function clearFilters() {
     </div>
     <StateNotice :error="error" :pending="isPending" :empty="data?.data.length === 0" />
     <UiButton v-if="error" class="w-fit" @click="refetch()">Volver a consultar</UiButton>
-    <div v-if="data" class="panel overflow-hidden">
-      <TableRegion v-if="data.data.length" title="Listado de tickets" table-class="min-w-[45rem]">
-          <thead><tr><th scope="col">Asunto</th><th scope="col">Estado</th><th scope="col">Prioridad</th><th scope="col">Destino</th><th scope="col">Responsable</th><th scope="col">Actividad</th></tr></thead>
-          <tbody><tr v-for="ticket in data.data" :key="ticket.public_id">
-            <td><RouterLink class="font-semibold" :to="{ name: 'ticket', params: { id: ticket.public_id } }">{{ ticket.subject }}</RouterLink><small class="block">{{ ticket.category.name }}</small></td>
-            <td><ValueBadge :value="ticket.status" /></td>
-            <td><ValueBadge :value="ticket.priority" /></td>
-            <td>{{ ticket.destination_department.name }}</td>
-            <td>{{ ticket.assignee?.name ?? 'Sin asignar' }}<span v-if="ticket.assignee_ineligible" class="badge mt-1" data-tone="danger">No elegible</span></td>
-            <td class="whitespace-nowrap">{{ date(ticket.last_activity_at) }}</td>
-          </tr></tbody>
-      </TableRegion>
+    <div v-if="data" class="stack">
+      <TicketResults :tickets="data.data" :compact="compact" />
       <PageControls v-model="currentPage" :meta="data.meta" />
     </div>
   </section>

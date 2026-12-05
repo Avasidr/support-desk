@@ -28,6 +28,7 @@ final class ListTicketsRequest extends TicketPageRequest
             'assigned' => ['sometimes', 'boolean'],
             'assignee_ineligible' => ['sometimes', 'required', 'in:1'],
             'mine' => ['sometimes', 'boolean'],
+            'shared' => ['sometimes', 'boolean'],
             'manageable' => ['sometimes', 'boolean'],
             'created_from' => $date,
             'created_to' => [...$date, Rule::when($this->filled('created_from'), 'after_or_equal:created_from')],
