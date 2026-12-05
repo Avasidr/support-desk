@@ -10,11 +10,12 @@ Plataforma de soporte interno por departamentos y proyecto final del grado de De
 - Datos ficticios con 54 tickets en seis estados y 12 usuarios. PostgreSQL separa administración, migraciones, aplicación y testing.
 - Once Actions gestionan el ciclo de vida del ticket y su historial en transacciones. El PR #7 integró el workflow en `60f596a`.
 - API REST de tickets integrada en `ce49768`. El PR #9 integró los adjuntos privados en `7119ddf`. [Contrato HTTP](docs/API.md)
-- La rama `feature/ticket-notifications` incorpora la bandeja personal, correo en cola PostgreSQL y refresco mediante Laravel Reverb. Cada canal comprueba la visibilidad vigente. [Matriz de destinatarios](docs/DOMAIN_RULES.md#destinatarios-y-visibilidad-de-las-notificaciones)
+- El PR #10 integró la bandeja personal, correo en cola PostgreSQL y refresco mediante Laravel Reverb. Cada canal comprueba la visibilidad vigente. [Matriz de destinatarios](docs/DOMAIN_RULES.md#destinatarios-y-visibilidad-de-las-notificaciones)
+- La SPA en español conecta el panel, las listas y el workflow de tickets, los adjuntos privados, la bandeja y los cuatro catálogos de administración con Laravel. Incluye tema claro, oscuro y del sistema. [Frontend y validación](docs/FRONTEND.md)
 
 ## Arranque en Windows
 
-Desde la raíz, `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\dev.ps1 start` inicia el entorno revisado. Usar `status` para consultar los procesos, `restart` tras cambiar código o configuración y `stop` para cerrar API, Reverb, worker y Mailpit. PostgreSQL permanece disponible. [Configuración y comandos individuales](docs/ARCHITECTURE.md#operación-local)
+Instala el lockfile con `npm.cmd ci` en `frontend` y configura `frontend/.env.local` según la guía. Desde la raíz, ejecuta `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\dev.ps1 start -Frontend` y abre [Support Desk](http://127.0.0.1:5173). Usa `status` para consultar los procesos, `restart -Frontend` tras un cambio de configuración y `stop` para cerrar los procesos gestionados. PostgreSQL permanece disponible. [Guía del frontend](docs/FRONTEND.md)
 
 ## Arranque del backend
 
@@ -26,7 +27,7 @@ Antes de activar adjuntos en una instalación, aplicar las dos migraciones poste
 
 El correo local se captura con Mailpit y los canales personales se autorizan con la sesión Sanctum. La guía incluye el arranque y parada de Mailpit, Reverb y el worker, la recuperación de fallos y el ensayo aislado. [Operación local](docs/ARCHITECTURE.md#operación-local)
 
-El backend del dashboard ofrece estadísticas personales, departamentales y globales de estado actual e historial de ciclos. El siguiente bloque funcional es administración. [Endpoints y métricas](docs/API.md#dashboard-y-estadísticas) La SPA prevista utiliza Vue 3, TypeScript, Vite, Tailwind, Pinia, TanStack Query, Vue Router y Echo. Vitest, Playwright, la dockerización completa y CI/CD siguen en el roadmap.
+La revisión visual con Auri, la dockerización completa y CI/CD están en el roadmap. [Roadmap](docs/ROADMAP.md)
 
 ## Configuración de PostgreSQL
 

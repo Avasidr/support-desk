@@ -36,6 +36,19 @@ if ($mode === 'dashboard-admin' && $identity->role === 'support_desk_owner') {
     User::factory()->admin()->create(['email' => 'admin@drill.invalid', 'password' => getenv('DRILL_USER_PASSWORD')]);
     exit;
 }
+if ($mode === 'frontend-fixtures' && $identity->role === 'support_desk_owner') {
+    $roots = Category::query()->whereNull('parent_id')->orderBy('id')->get();
+    if ($roots->count() !== 2) {
+        throw new RuntimeException('Expected two root categories for the browser drill.');
+    }
+    $child = Category::factory()->childOf($roots[0])->create(['name' => 'Browser child category']);
+    $agent = User::factory()->create(['email' => 'agent@drill.invalid', 'password' => getenv('DRILL_USER_PASSWORD')]);
+    DepartmentSupportMembership::factory()->create([
+        'user_id' => $agent->id, 'department_id' => $roots[1]->department_id, 'role' => App\Enums\SupportRole::AGENT,
+    ]);
+    echo $child->id;
+    exit;
+}
 if ($mode === 'fixtures' && $identity->role === 'support_desk_owner') {
     $source = Category::factory()->create();
     $target = Category::factory()->create();

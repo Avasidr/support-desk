@@ -24,9 +24,10 @@ Leyenda: [x] integrado o diseño base acordado; [ ] pendiente. No representa por
 - [x] Verificar el squash del PR #10 en `4ec85d6` y validar el backend del dashboard en la rama de feature: distribuciones, carga, tiempos, evolución y reaperturas, con scopes y filtros. [Contrato y muestras](API.md#dashboard-y-estadísticas)
 - [x] Verificar el squash del PR #11 en `c4b8c4d` e implementar y probar en `feature/administration` los cuatro catálogos, auditoría, coordinación con Ticket Workflow e invalidación de acceso.
 - [x] Revisar administración con Auri, verificar la integración del PR #12 en `e070aae` y activar la migración 14 en desarrollo con OWNER.
-- [ ] Integrar el seguimiento del indicador de responsable no elegible y revisar el diseño original antes del frontend.
-- [ ] Vue 3 + TS + Tailwind + Vite, Pinia, TanStack Query, Router: login, layout, dashboard, cola/listado, detalle/timeline, creación, filtros, acciones permitidas, notas/adjuntos, notificaciones, accesibilidad, responsive, estados loading/error/empty. Revisar alcance de administración de catálogos y usuarios.
-- [ ] Integración real de cookies/CSRF, frontend unit tests y Playwright E2E, seguridad y regresiones. Validar roles y seis estados.
+- [x] Verificar la integración del PR #13. El árbol del squash `d2ba65a` coincide con `ad4ef95`.
+- [ ] Integrar la SPA con sesión, panel, tickets, adjuntos, notificaciones con Echo y administración de los cuatro catálogos. La implementación vive en `feature/frontend`. [Arquitectura y validación](FRONTEND.md)
+- [ ] Revisar con Auri el tema provisional Slate e Índigo y el uso de las pantallas en el navegador.
+- [x] Validar cookies y CSRF, roles, workflow, adjuntos, notificaciones, Reverb y administración con Edge y APP aislado. Pasaron 2 escenarios Playwright, 4 pruebas Vitest y 157 pruebas Laravel con 1412 aserciones. [Evidencia](DEVELOPMENT_LOG.md)
 - [ ] Dockerización completa, instrucciones de instalación reproducible, CI/CD GitHub Actions, auditorías Composer/npm, Dependabot, despliegue/demo sin coste obligatorio. Verificar límites y licencias de servicios opcionales.
 - [ ] Documentación final Universae: requisitos y rúbrica a confirmar, arquitectura, ERD, casos de uso, decisiones, seguridad, pruebas y capturas reales, manual de instalación/usuario, conclusiones. No inventar resultados o fechas.
 - [ ] Presentación y defensa: demo y guion, explicación del código y decisiones; revisar requisitos académicos.

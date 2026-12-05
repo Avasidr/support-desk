@@ -24,4 +24,4 @@ El PR #10 quedó integrado por squash en `4ec85d6`, con árbol idéntico a `e007
 
 ## Estado administrativo al 04-12-2026
 
-El PR #11 quedó integrado en c4b8c4d y el PR #12 en e070aae. La autora y Auri revisaron la administración de los cuatro catálogos, la auditoría y la coordinación con el workflow. Desarrollo tiene 14 migraciones aplicadas, 54 tickets y 12 usuarios. El seguimiento incorpora el filtro de tickets abiertos con responsable no elegible para supervisión. El siguiente bloque es la revisión del diseño original y la implementación de Vue.
+El PR #11 quedó integrado en c4b8c4d y el PR #12 en e070aae. La autora y Auri revisaron la administración de los cuatro catálogos, la auditoría y la coordinación con el workflow. Desarrollo tiene 14 migraciones aplicadas, 54 tickets y 12 usuarios. El PR #13 integró en `d2ba65a` el filtro de tickets abiertos con responsable no elegible. La SPA en español utiliza una identidad visual propia con diseño empresarial minimalista. El tema inicial Slate e Índigo y los recorridos se revisarán con Auri usando la aplicación local. [Guía de la SPA](FRONTEND.md)
