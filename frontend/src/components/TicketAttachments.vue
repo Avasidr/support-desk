@@ -15,7 +15,7 @@ import StateNotice from './StateNotice.vue'
 import ValueBadge from './ValueBadge.vue'
 import PageControls from './PageControls.vue'
 
-const props = defineProps<{ id: string; ticket?: TicketDetail; accessLost: boolean; message?: TicketMessage }>()
+const props = defineProps<{ id: string; ticket?: TicketDetail; accessLost: boolean; message?: TicketMessage; embedded?: boolean }>()
 const emit = defineEmits<{ closeMessage: [] }>()
 const currentPage = ref(1)
 const open = ref(false)
@@ -120,9 +120,10 @@ function download(attachment: Attachment) {
 }
 </script>
 <template>
-  <section v-if="ticket" class="panel panel-body stack">
+  <section v-if="ticket" class="panel-body stack" :class="{ panel: !embedded }" aria-label="Archivos adjuntos">
     <div class="flex-title">
-      <h2>Adjuntos <small>({{ ticket.visible_attachments_count }})</small></h2>
+      <small v-if="embedded">{{ ticket.visible_attachments_count }} archivos</small>
+      <h2 v-else>Adjuntos <small>({{ ticket.visible_attachments_count }})</small></h2>
       <UiButton v-if="ticket.actions.attach" @click="open = true; visibility = 'PUBLIC'; error = undefined"><Paperclip class="icon" /> Adjuntar archivo</UiButton>
     </div>
     <p v-if="success" class="notice success" role="status">{{ success }}</p>

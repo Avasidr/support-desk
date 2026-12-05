@@ -100,16 +100,25 @@ class TicketAccess
 
         return $query->where(function (Builder $visible) use ($user): void {
             $visible->where('tickets.requester_id', $user->id)
-                ->orWhere('tickets.visibility', TicketVisibility::ORGANIZATION->value)
+                ->orWhere(fn (Builder $shared) => $this->sharedVisibility($shared, $user))
                 ->orWhere(fn (Builder $support) => $this->departmentalSupport($support, $user));
-
-            if ($user->department_id !== null) {
-                $visible->orWhere(function (Builder $department) use ($user): void {
-                    $department->where('tickets.visibility', TicketVisibility::DEPARTMENT->value)
-                        ->where('tickets.requester_department_id', $user->department_id);
-                });
-            }
         });
+    }
+
+    public function sharedWith(User $user, Builder $query): Builder
+    {
+        return $query->where('tickets.requester_id', '<>', $user->id)
+            ->where(fn (Builder $shared) => $this->sharedVisibility($shared, $user));
+    }
+
+    private function sharedVisibility(Builder $query, User $user): void
+    {
+        $query->where('tickets.visibility', TicketVisibility::ORGANIZATION->value);
+        if ($user->department_id !== null) {
+            $query->orWhere(fn (Builder $department) => $department
+                ->where('tickets.visibility', TicketVisibility::DEPARTMENT->value)
+                ->where('tickets.requester_department_id', $user->department_id));
+        }
     }
 
     public function canView(User $user, Ticket $ticket): bool

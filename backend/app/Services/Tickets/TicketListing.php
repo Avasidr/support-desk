@@ -72,6 +72,9 @@ final class TicketListing
         if ($filters['mine'] ?? false) {
             $query->where('requester_id', $actor->id);
         }
+        if ($filters['shared'] ?? false) {
+            $this->access->sharedWith($actor, $query);
+        }
         if (isset($filters['assigned'])) {
             $filters['assigned'] ? $query->whereNotNull('assigned_to_id') : $query->whereNull('assigned_to_id');
         }

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
-import { api, page } from '../services/api'
+import { page } from '../services/api'
+import { markNotification } from '../services/notifications'
 import { refreshInbox } from '../services/query'
 import { useOperation } from '../composables/useOperation'
 import { date, label } from '../utils/display'
@@ -22,7 +23,7 @@ const { data, isPending, error: loadError } = useQuery({
 })
 
 function mark(id?: string) {
-  void run(() => api.patch(id ? `/api/notifications/${id}/read` : '/api/notifications/read-all', {}),
+  void run(() => markNotification(id),
     async () => { confirm.value = false; currentPage.value = 1; await refreshInbox() },
     id ? 'Notificación marcada como leída.' : 'Notificaciones marcadas como leídas.')
 }

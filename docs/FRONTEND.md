@@ -42,6 +42,14 @@ La SPA y la API se ejecutan como procesos independientes. Vue compone la interfa
 
 El selector de referencias carga páginas al abrirse. Los catálogos de alta y de operaciones de ticket usan los endpoints específicos del contrato. Las relaciones de una membresía se muestran con sus identificadores en la tabla. Los formularios muestran los nombres de las opciones al elegirlas. [Contrato HTTP](API.md)
 
+## Revisión de interfaz con Auri
+
+- Los tickets propios y compartidos se muestran en tarjetas. Las colas y la vista general de soporte usan tablas compactas. La pestaña Compartidos combina el filtro `shared=1` de la API con búsqueda, estado y paginación.
+- El alta muestra la identidad y el departamento de origen obtenidos de la sesión. El resumen lateral refleja destino, categoría, asunto y visibilidad. El servidor sigue determinando el solicitante y validando las selecciones.
+- Desde 1280 px, el detalle distribuye información, conversación y gestión en tres columnas. Los laterales permanecen visibles al desplazar la conversación cuando hay espacio y sus contenidos largos pueden desplazarse de forma independiente. A menor ancho, los botones de sección exponen los mismos paneles. Los mensajes internos tienen una etiqueta y una superficie propias.
+- El panel de soporte mantiene visibles los recuentos principales. Al desplegar las estadísticas consulta el histórico y carga la gráfica. La campana muestra el contador y abre un panel nativo con los cinco avisos recientes, marcado individual y acceso a la bandeja completa.
+- La base Slate, el acento Violet, los colores semánticos, los radios y las sombras se ajustan mediante `src/styles.css`. Los modos claro, oscuro y del sistema comparten componentes y los iconos proceden de Lucide.
+
 ## Validación reproducible
 
 ```powershell
