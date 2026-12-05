@@ -5,7 +5,7 @@ import { Download, Paperclip } from '@lucide/vue'
 import type { Attachment, TicketDetail, TicketMessage } from '../types/api'
 import { api, page, statusOf } from '../services/api'
 import { queries } from '../services/query'
-import { detailKey, ticketContentKey, ticketUrl } from '../services/tickets'
+import { detailKey, refreshTicket, ticketContentKey, ticketUrl, uploadTicketFile } from '../services/tickets'
 import { useOperation } from '../composables/useOperation'
 import { extensions, sizeLabel, validateFile } from '../utils/attachments'
 import { date } from '../utils/display'
@@ -73,19 +73,19 @@ async function checkList() {
 function upload() {
   if (!props.ticket?.actions.attach || (internalMessage.value && !props.ticket.actions.attach_internal)
     || !file.value || validation.value || (uncertain.value && !retryConfirmed.value)) return
-  const data = new FormData()
-  data.append('file', file.value)
-  if (props.message) data.append('message_id', String(props.message.id))
-  data.append('visibility', visibility.value)
+  const selectedFile = file.value
   progress.value = 0
   void run(async () => {
     try {
-      return await api.post(url, data, {
+      return await uploadTicketFile(props.id, selectedFile, {
         signal: transfer.signal,
-        onUploadProgress: event => { progress.value = event.total ? Math.round(event.loaded * 100 / event.total) : undefined },
+        messageId: props.message?.id,
+        visibility: visibility.value,
+        progress: value => { progress.value = value },
       })
     } catch (failure) {
       const status = statusOf(failure)
+      if (status === 403 || status === 404) await refreshTicket(props.id, true)
       uncertain.value = !status || status >= 500
       checked.value = false
       retryConfirmed.value = false
@@ -127,7 +127,8 @@ function download(attachment: Attachment) {
       <UiButton v-if="ticket.actions.attach" @click="open = true; visibility = 'PUBLIC'; error = undefined"><Paperclip class="icon" /> Adjuntar archivo</UiButton>
     </div>
     <p v-if="success" class="notice success" role="status">{{ success }}</p>
-    <StateNotice :error="listing.error.value || (!open && error)" :pending="listing.isPending.value" :empty="listing.data.value?.data.length === 0" empty-text="No hay adjuntos visibles." />
+    <StateNotice :error="listing.error.value || (!open && error)" :pending="listing.isPending.value"
+      :refreshing="listing.isFetching.value && !!listing.data.value" :empty="listing.data.value?.data.length === 0" empty-text="No hay adjuntos visibles." />
     <ul class="grid gap-3">
       <li v-for="item in listing.data.value?.data" :key="item.id" class="flex-title">
         <div class="min-w-0 break-words"><UiButton :aria-label="'Descargar ' + item.original_name" :busy="busy" @click="download(item)"><Download class="icon" /> {{ item.original_name }}</UiButton>

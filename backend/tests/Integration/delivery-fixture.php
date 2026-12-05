@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\SupportRole;
 use App\Models\Category;
 use App\Models\DepartmentSupportMembership;
 use App\Models\User;
@@ -41,10 +42,11 @@ if ($mode === 'frontend-fixtures' && $identity->role === 'support_desk_owner') {
     if ($roots->count() !== 2) {
         throw new RuntimeException('Expected two root categories for the browser drill.');
     }
-    $child = Category::factory()->childOf($roots[0])->create(['name' => 'Browser child category']);
+    $roots[0]->update(['default_priority' => 'HIGH']);
+    $child = Category::factory()->childOf($roots[0])->create(['name' => 'Browser child category', 'default_priority' => null]);
     $agent = User::factory()->create(['email' => 'agent@drill.invalid', 'password' => getenv('DRILL_USER_PASSWORD')]);
     DepartmentSupportMembership::factory()->create([
-        'user_id' => $agent->id, 'department_id' => $roots[1]->department_id, 'role' => App\Enums\SupportRole::AGENT,
+        'user_id' => $agent->id, 'department_id' => $roots[1]->department_id, 'role' => SupportRole::AGENT,
     ]);
     echo $child->id;
     exit;

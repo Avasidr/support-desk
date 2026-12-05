@@ -16,7 +16,7 @@ import { label } from '../utils/display'
 const route = useRoute()
 const session = useSession()
 const preferences = usePreferences()
-const live = useRealtime()
+useRealtime()
 const mobile = ref(false)
 const { busy, error, run } = useOperation()
 watch(() => route.fullPath, () => { mobile.value = false })
@@ -39,7 +39,7 @@ watch(() => route.fullPath, () => { mobile.value = false })
           <label><span class="sr-only">Tema</span><select v-model="preferences.theme">
             <option value="system">Sistema</option><option value="light">Claro</option><option value="dark">Oscuro</option>
           </select></label>
-          <NotificationBell :live="live" />
+          <NotificationBell />
           <UiButton aria-label="Cerrar sesión" :busy="busy" @click="run(session.signOut, () => undefined)"><LogOut class="icon" /></UiButton>
         </div>
       </header>

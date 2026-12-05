@@ -16,7 +16,7 @@ const props = defineProps<{ id: string; ticket?: TicketDetail; accessLost: boole
 const emit = defineEmits<{ attach: [message: TicketMessage] }>()
 const messagePage = ref(1)
 const url = ticketUrl(props.id) + '/messages'
-const { data, isPending, error: loadError, refetch } = useQuery({
+const { data, isPending, isFetching, error: loadError } = useQuery({
   queryKey: [...ticketContentKey(props.id), 'messages', messagePage],
   enabled: () => !!props.ticket,
   queryFn: ({ signal }) => page<TicketMessage>(url, signal, { page: messagePage.value }),
@@ -39,22 +39,21 @@ function send() {
     try {
       return await api.post(url, { body: body.value, type: type.value })
     } catch (failure) {
-      if ([403, 404].includes(statusOf(failure) ?? 0)) await refreshTicket(props.id)
+      if ([403, 404].includes(statusOf(failure) ?? 0)) await refreshTicket(props.id, true)
       throw failure
     }
   }, async () => {
     body.value = ''
     await refreshTicket(props.id)
     if (!props.ticket) return
-    const result = await refetch()
-    if (result.data) messagePage.value = result.data.meta.last_page
+    if (data.value) messagePage.value = data.value.meta.last_page
   }, 'Mensaje guardado.')
 }
 </script>
 <template>
   <section v-if="ticket" class="panel panel-body stack">
     <h2>Conversación</h2>
-    <StateNotice :error="loadError" :pending="isPending" :empty="data?.data.length === 0" empty-text="Aún no hay mensajes visibles." />
+    <StateNotice :error="loadError" :pending="isPending" :refreshing="isFetching && !!data" :empty="data?.data.length === 0" empty-text="Aún no hay mensajes visibles." />
     <ul v-if="data?.data.length" class="grid gap-3">
       <li v-for="item in data.data" :key="item.id" class="ticket-message" :data-internal="item.type === 'INTERNAL'">
         <div class="flex-title">

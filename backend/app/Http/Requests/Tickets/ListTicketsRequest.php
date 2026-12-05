@@ -18,6 +18,7 @@ final class ListTicketsRequest extends TicketPageRequest
         return parent::rules() + [
             'q' => ['bail', 'sometimes', 'required', 'string', 'encoding:UTF-8', 'max:180'],
             'status' => ['sometimes', Rule::enum(TicketStatus::class)],
+            'exclude_closed' => ['sometimes', 'required', 'in:1', 'prohibits:status'],
             'priority' => ['sometimes', Rule::enum(TicketPriority::class)],
             'visibility' => ['sometimes', Rule::enum(TicketVisibility::class)],
             'requester_department_id' => $id,

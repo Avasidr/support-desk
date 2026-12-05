@@ -16,6 +16,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Authorization\TicketAccess;
 use App\Services\Tickets\TicketListing;
+use App\Services\Tickets\TicketPriorityResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
@@ -60,12 +61,12 @@ final class TicketOptionsController
         return CatalogItemResource::collection($this->destinations($ticket)->orderBy('name')->orderBy('id')->get(['id', 'name']));
     }
 
-    public function destinationCategories(DestinationCategoriesRequest $request, ?Ticket $ticket = null): AnonymousResourceCollection
+    public function destinationCategories(DestinationCategoriesRequest $request, TicketPriorityResolver $priorities, ?Ticket $ticket = null): AnonymousResourceCollection
     {
         $id = $request->integer('destination_department_id');
         abort_unless($this->destinations($ticket)->whereKey($id)->exists(), 404);
 
-        return $this->categories($id);
+        return $this->categories($id, $ticket === null ? $priorities : null);
     }
 
     public function currentCategories(TicketRequest $request, Ticket $ticket): AnonymousResourceCollection
@@ -73,22 +74,35 @@ final class TicketOptionsController
         return $this->categories($ticket->destination_department_id);
     }
 
-    private function categories(int $departmentId): AnonymousResourceCollection
+    private function categories(int $departmentId, ?TicketPriorityResolver $priorities = null): AnonymousResourceCollection
     {
         // Only roots and descendants reachable through valid parents can be selected.
         $rows = DB::select(<<<'SQL'
             WITH RECURSIVE eligible AS (
-                SELECT id, name, parent_id, department_id, sort_order FROM categories
+                SELECT id, name, parent_id, department_id, sort_order, default_priority FROM categories
                 WHERE department_id = ? AND is_active AND parent_id IS NULL
                 UNION ALL
-                SELECT c.id, c.name, c.parent_id, c.department_id, c.sort_order
+                SELECT c.id, c.name, c.parent_id, c.department_id, c.sort_order, c.default_priority
                 FROM categories c JOIN eligible p ON p.id = c.parent_id AND p.department_id = c.department_id
                 WHERE c.is_active
             )
-            SELECT id, name, parent_id FROM eligible ORDER BY sort_order, name, id
+            SELECT id, name, parent_id, department_id, default_priority, true AS is_active
+            FROM eligible ORDER BY sort_order, name, id
             SQL, [$departmentId]);
 
-        return CategoryOptionResource::collection(collect($rows));
+        if ($priorities === null) {
+            return CategoryOptionResource::collection(collect($rows));
+        }
+
+        $categories = Category::hydrate(array_map(fn ($row) => (array) $row, $rows))->keyBy('id');
+        foreach ($categories as $category) {
+            $category->setRelation('parent', $category->parent_id === null ? null : $categories->get($category->parent_id));
+        }
+        foreach ($categories as $category) {
+            $category->automatic_priority = $priorities->resolve($category)->value;
+        }
+
+        return CategoryOptionResource::collection($categories->values());
     }
 
     public function assignees(TicketRequest $request, Ticket $ticket): AnonymousResourceCollection

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Building2, Clock3, Folder } from '@lucide/vue'
 import type { Ticket } from '../types/api'
 import { date } from '../utils/display'
 import TableRegion from './TableRegion.vue'
@@ -33,12 +34,15 @@ const ticketRoute = (ticket: Ticket) => ({ name: 'ticket', params: { id: ticket.
         <ValueBadge :value="ticket.priority" />
         <span v-if="ticket.assignee_ineligible" class="badge" data-tone="danger">Responsable no elegible</span>
       </div>
-      <h2><RouterLink :to="ticketRoute(ticket)">{{ ticket.subject }}</RouterLink></h2>
-      <p class="muted text-sm">{{ ticket.destination_department.name }} · {{ ticket.category.name }}</p>
-      <div class="flex-title text-sm">
+      <h3><RouterLink :to="ticketRoute(ticket)">{{ ticket.subject }}</RouterLink></h3>
+      <ul class="ticket-card-details muted text-sm">
+        <li><Building2 class="icon" aria-hidden="true" /><span><span class="sr-only">Destino </span>{{ ticket.destination_department.name }}</span></li>
+        <li><Folder class="icon" aria-hidden="true" /><span><span class="sr-only">Categoría </span>{{ ticket.category.name }}</span></li>
+      </ul>
+      <footer class="flex-title muted text-xs">
         <span>{{ ticket.requester.name }}</span>
-        <small>Actividad {{ date(ticket.last_activity_at) }}</small>
-      </div>
+        <time :datetime="ticket.last_activity_at" class="inline-flex items-center gap-1"><Clock3 class="icon" aria-hidden="true" /><span class="sr-only">Última actividad </span>{{ date(ticket.last_activity_at) }}</time>
+      </footer>
     </li>
   </ul>
 </template>

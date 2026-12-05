@@ -1,58 +1,67 @@
 import Echo from 'laravel-echo'
 import Pusher from 'pusher-js'
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { onMounted, onUnmounted, watch } from 'vue'
 import { useSession } from '../stores/session'
 import { api, resource } from '../services/api'
-import { refreshInbox, refreshWorkspace } from '../services/query'
+import { recheckWorkspaceAccess, refreshInbox, refreshWorkspace } from '../services/query'
 
 export function useRealtime() {
   const session = useSession()
-  const live = ref(false)
+  let live = false
   const key = import.meta.env.VITE_REVERB_APP_KEY
   let echo: Echo<'reverb'> | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let channelRequest: AbortController | undefined
   let reviewTimer: ReturnType<typeof setInterval> | undefined
-  let pendingWorkspace = false
-  let pendingInbox = false
+  const priority = { inbox: 1, tickets: 2, workspace: 3 } as const
+  type Refresh = keyof typeof priority
+  let pending: Refresh | undefined
   let running = false
   let lastCheck = 0
 
-  function refresh(workspace: boolean) {
-    pendingWorkspace ||= workspace
-    pendingInbox = true
+  function recheckAccess() {
+    if (!session.user) return
+    clearTimeout(timer)
+    timer = undefined
+    pending = undefined
+    void Promise.all([recheckWorkspaceAccess(), session.restore().catch(() => undefined)])
+  }
+
+  function refresh(scope: Refresh) {
+    if (!pending || priority[scope] > priority[pending]) pending = scope
     if (timer || running || !session.user) return
     timer = setTimeout(async () => {
       timer = undefined
       running = true
       const generation = session.revision
-      const reset = pendingWorkspace
-      pendingWorkspace = false
-      pendingInbox = false
+      const request = pending
+      pending = undefined
       try {
-        if (reset) {
-          const refreshing = refreshWorkspace()
-          await session.restore().catch(() => undefined)
-          await refreshing
-        }
-        if (session.user && generation === session.revision) await refreshInbox()
+        if (request === 'workspace') await session.restore().catch(() => undefined)
+        if (!session.user || generation !== session.revision) return
+        const reads = request === 'workspace' ? refreshWorkspace()
+          : request === 'tickets' ? refreshWorkspace({
+            queryKey: ['workspace'],
+            predicate: ({ queryKey: [, group, url] }) => ['tickets', 'dashboard', 'detail', 'ticket-content'].includes(String(group))
+              || (group === 'reference' && String(url).startsWith('/api/tickets/options/filters/')),
+          }) : undefined
+        await Promise.all([reads, refreshInbox()])
       } finally {
         running = false
-        if (pendingInbox) refresh(pendingWorkspace)
+        if (pending) refresh(pending)
       }
     }, 140)
   }
 
   function disconnect() {
-    live.value = false
+    live = false
     channelRequest?.abort()
     channelRequest = undefined
     echo?.disconnect()
     echo = undefined
     clearTimeout(timer)
     timer = undefined
-    pendingWorkspace = false
-    pendingInbox = false
+    pending = undefined
   }
 
   async function connect() {
@@ -82,28 +91,38 @@ export function useRealtime() {
           },
         },
       })
+      let subscribed = false
       echo = new Echo({ broadcaster: 'reverb', key, client, withoutInterceptors: true })
       client.connection.bind('state_change', ({ current }: { current: string }) => {
         if (controller.signal.aborted) return
-        live.value = false
-        if (current === 'unavailable' || current === 'disconnected') refresh(true)
+        live = false
+        if (current === 'unavailable' || current === 'disconnected') recheckAccess()
       })
       echo.private(channel)
-        .subscribed(() => { live.value = true; refresh(true) })
-        .error(() => { live.value = false; refresh(true) })
-        .listen('.desk.refresh', (event: { scope: string }) => refresh(event.scope === 'workspace'))
+        .subscribed(() => {
+          live = true
+          if (subscribed) recheckAccess()
+          else refresh('workspace')
+          subscribed = true
+        })
+        .error(() => { live = false; recheckAccess() })
+        .listen('.desk.refresh', (event: { scope: string; recheck_access?: boolean }) => {
+          if (event.recheck_access) recheckAccess()
+          else refresh(event.scope === 'workspace' ? 'tickets' : 'inbox')
+        })
     } catch {
-      if (!controller.signal.aborted) refresh(true)
+      if (!controller.signal.aborted) recheckAccess()
     } finally {
       if (channelRequest === controller && (controller.signal.aborted || !echo)) channelRequest = undefined
     }
   }
 
-  function synchronize() {
+  function synchronize(event?: Event) {
     if (!session.user || document.visibilityState === 'hidden' || Date.now() - lastCheck < 1500) return
     lastCheck = Date.now()
     void connect()
-    refresh(true)
+    if (event?.type === 'online') recheckAccess()
+    else refresh('workspace')
   }
 
   watch(() => session.revision, disconnect, { flush: 'sync' })
@@ -112,7 +131,7 @@ export function useRealtime() {
     void connect()
     reviewTimer = setInterval(() => {
       if (!session.user || document.visibilityState === 'hidden') return
-      if (!live.value) synchronize()
+      if (!live) synchronize()
       else void session.restore().catch(() => undefined)
     }, 45000)
     window.addEventListener('focus', synchronize)
@@ -126,5 +145,4 @@ export function useRealtime() {
     window.removeEventListener('online', synchronize)
     document.removeEventListener('visibilitychange', synchronize)
   })
-  return live
 }

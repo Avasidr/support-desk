@@ -158,6 +158,39 @@ final class TicketApiTest extends TestCase
         }
     }
 
+    public function test_work_queue_excludes_closed_tickets_before_pagination(): void
+    {
+        $pending = $this->ticket(['status' => 'WAITING_EXTERNAL']);
+        $closed = $this->ticket(['status' => 'CLOSED', 'closed_at' => now(), 'closed_by_id' => $this->lead->id,
+            'resolution' => 'Completed']);
+        $this->actingAs($this->agent)->get('/api/tickets?manageable=1&exclude_closed=1&per_page=1')
+            ->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.public_id', $pending->public_id);
+        $this->get('/api/tickets?manageable=1&status=CLOSED')->assertOk()->assertJsonPath('data.0.public_id', $closed->public_id);
+        $this->get('/api/tickets?manageable=1&exclude_closed=1&status=CLOSED')->assertUnprocessable();
+        $this->get('/api/tickets?exclude_closed=0')->assertUnprocessable();
+    }
+
+    public function test_creation_category_preview_and_ticket_use_the_same_resolved_priority(): void
+    {
+        $root = $this->category;
+        $root->update(['default_priority' => 'HIGH']);
+        $child = Category::factory()->childOf($root)->create(['default_priority' => null]);
+        $grandchild = Category::factory()->childOf($child)->create(['default_priority' => 'URGENT']);
+        $fallback = Category::factory()->create(['department_id' => $this->destination->id, 'default_priority' => null]);
+        $url = '/api/tickets/options/categories?destination_department_id='.$this->destination->id;
+
+        $options = $this->actingAs($this->requester)->get($url)->assertOk()->json('data');
+        $byId = array_column($options, 'automatic_priority', 'id');
+        foreach ([$root->id => 'HIGH', $child->id => 'HIGH', $grandchild->id => 'URGENT', $fallback->id => 'MEDIUM'] as $id => $priority) {
+            $this->assertSame($priority, $byId[$id]);
+            $response = $this->postJson('/api/tickets', ['category_id' => $id] + $this->payload())
+                ->assertCreated()->assertJsonPath('data.priority', $priority)->assertJsonPath('data.visibility', 'PRIVATE');
+            $ticket = '/api/tickets/'.$response->json('data.public_id');
+            $this->get($ticket)->assertOk()->assertJsonPath('data.priority', $priority);
+        }
+        $this->actingAs(User::factory()->create(['department_id' => null]))->get($url)->assertForbidden();
+    }
+
     public function test_shared_tickets_include_only_other_requesters_with_a_reader_grant(): void
     {
         $colleague = User::factory()->create(['department_id' => $this->lead->department_id]);

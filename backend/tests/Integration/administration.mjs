@@ -31,7 +31,7 @@ export async function verifyAdministration(client, password, subscribe, drain, u
     await admin(base + 'memberships/' + member.id, 'PATCH', { role: 'LEAD' });
     drain();
     await until(() => socket.events().length >= 2, 'private administrative refresh');
-    assert.deepEqual(JSON.parse(socket.events().at(-1).data), { scope: 'workspace' });
+    assert.deepEqual(JSON.parse(socket.events().at(-1).data), { scope: 'workspace', recheck_access: true });
     assert.equal(unrelated.events().length, 0);
     assert.equal((await admin(base + 'memberships?user_id=' + user.id)).data.length, 1);
     await admin(base + 'users/' + user.id, 'PATCH', { department_id: null });

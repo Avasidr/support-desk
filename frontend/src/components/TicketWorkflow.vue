@@ -84,11 +84,14 @@ function submit() {
     try {
       await api.request({ method: operation.method, url: url.value + '/' + operation.path, data: payloads[action] })
     } catch (failure) {
-      if ([403, 404].includes(statusOf(failure) ?? 0)) await refreshTicket(id)
+      if ([403, 404].includes(statusOf(failure) ?? 0)) await refreshTicket(id, true)
       throw failure
     }
     return id
-  }, async id => { open.value = false; await refreshTicket(id) })
+  }, async id => {
+    open.value = false
+    await refreshTicket(id, ['unassign', 'transfer', 'assign'].includes(action))
+  })
 }
 </script>
 <template>

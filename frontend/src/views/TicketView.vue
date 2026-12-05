@@ -20,11 +20,10 @@ import TicketTracking from '../components/TicketTracking.vue'
 const id = String(useRoute().params.id)
 const detail = useQuery({
   queryKey: detailKey(id),
-  staleTime: 0,
+  staleTime: 15000,
   queryFn: ({ signal }) => readTicket(id, signal),
 })
-const mountedDataTime = detail.dataUpdatedAt.value
-const ticket = computed(() => detail.isError.value || detail.dataUpdatedAt.value === mountedDataTime ? undefined : detail.data.value)
+const ticket = computed(() => detail.data.value)
 const accessLost = computed(() => [403, 404].includes(statusOf(detail.error.value) ?? 0))
 const panes = { information: 'Información', conversation: 'Conversación', management: 'Gestión' } as const
 const pane = ref<keyof typeof panes>('conversation')
@@ -50,7 +49,7 @@ async function attach(item: TicketMessage) {
 <template>
   <section class="stack">
     <RouterLink class="w-fit" :to="{ name: 'tickets' }">← Volver a tickets</RouterLink>
-    <StateNotice :error="detail.error.value" :pending="!ticket && detail.isFetching.value" />
+    <StateNotice skeleton :error="detail.error.value" :pending="detail.isPending.value" :refreshing="detail.isFetching.value && !!ticket" />
     <UiButton v-if="detail.isError.value" class="w-fit" @click="detail.refetch()">Volver a consultar</UiButton>
     <header v-if="ticket" class="flex-title ticket-heading">
       <h1 class="prose-safe">{{ ticket.subject }}</h1>

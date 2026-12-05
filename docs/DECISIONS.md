@@ -52,8 +52,10 @@ La aplicación de ADR-08, ADR-17 y ADR-20 en Ticket Workflow aprovecha los permi
 
 **ADR-31 · Vistas de solicitante y de soporte.** La revisión del 05-12-2026 fijó Violet como acento. Las vistas de solicitante usan tarjetas, soporte usa tablas compactas y el detalle comparte componentes entre escritorio y móvil. El filtro `shared=1` aplica el acceso como lector a tickets ajenos antes de paginar. La visibilidad que procede de una función de gestión se consulta desde las vistas de soporte. [Guía de la SPA](FRONTEND.md#revisión-de-interfaz-con-auri)
 
+**ADR-32 · Revalidación de la SPA y cola operativa.** Mantener la última respuesta al releer por cambios ordinarios y usar un estado de actualización discreto. Retirar las lecturas privadas al recibir una señal de posible revocación, reconectar, cambiar de sesión o recibir una denegación para el recurso. Aplicar el filtro de tickets sin cerrar antes de paginar. La prioridad prevista en el alta reutiliza el resolver del servidor y el guardado la comprueba de nuevo. Los adjuntos son operaciones individuales posteriores al alta y el ticket persiste si alguno falla. [Contrato HTTP](API.md)
+
 ## Decisiones pendientes / puntos de revisión
 
-- Revisar con Auri la identidad visual provisional y los recorridos de trabajo de la SPA.
+- Confirmar con Auri el ajuste final y los recorridos de la versión académica.
 - Conservar los tres lotes privados y los cinco volúmenes de verificación hasta que se acuerde su destino. La política de retención definitiva y la configuración de producción siguen pendientes.
 - Confirmar requisitos formales y calendario de Universae. Documentación técnica del repo no equivale a memoria final.

@@ -3,7 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
 import { api, page, resource, statusOf } from '../services/api'
-import { refreshInbox, refreshWorkspace } from '../services/query'
+import { recheckWorkspaceAccess } from '../services/query'
 import { useSession } from '../stores/session'
 import { useOperation } from '../composables/useOperation'
 import { catalogs, fields } from '../types/admin'
@@ -109,7 +109,7 @@ function save() {
     open.value = false
     delete form.password
     confirmPassword.value = ''
-    await Promise.all([session.restore(), refreshWorkspace(), refreshInbox()])
+    await Promise.all([session.restore(), recheckWorkspaceAccess()])
   }, 'Cambios guardados.')
 }
 
